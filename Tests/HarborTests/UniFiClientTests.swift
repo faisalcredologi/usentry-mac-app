@@ -49,4 +49,22 @@ final class UniFiClientTests: XCTestCase {
             XCTFail("Unexpected error \(error)")
         }
     }
+
+    func testIntegrationBaseFromConsoleAddress() throws {
+        XCTAssertEqual(
+            try UniFiClient.integrationBase("https://192.168.1.1").absoluteString,
+            "https://192.168.1.1/proxy/network/integration")
+        XCTAssertEqual(
+            try UniFiClient.integrationBase("https://192.168.1.1:8443").absoluteString,
+            "https://192.168.1.1:8443/proxy/network/integration")
+        XCTAssertEqual(
+            try UniFiClient.integrationBase("https://192.168.1.1/").absoluteString,
+            "https://192.168.1.1/proxy/network/integration")
+    }
+
+    func testIntegrationBaseRejectsBadAddresses() {
+        for address in ["http://192.168.1.1", "https://192.168.1.1/admin", "192.168.1.1", "https://u:p@192.168.1.1", ""] {
+            XCTAssertThrowsError(try UniFiClient.integrationBase(address), address)
+        }
+    }
 }

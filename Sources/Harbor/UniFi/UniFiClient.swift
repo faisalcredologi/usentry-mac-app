@@ -35,3 +35,50 @@ struct UniFiClient: Sendable {
         return data
     }
 }
+
+extension UniFiClient {
+    /// Live client for a console address such as `https://192.168.1.1` (port allowed).
+    /// The integration API lives under `/proxy/network/integration` on UniFi OS consoles.
+    init(address: String, key: String) throws {
+        let base = try Self.integrationBase(address)
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCredentialStorage = nil
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 18
+        let session = URLSession(configuration: config)
+        self.init(base: base, key: key) { request in
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw UniFiError(message: "The console returned an unexpected response.")
+            }
+            return (data, http)
+        }
+    }
+
+    /// Validates `https://host[:port]` (no path, no credentials) and appends the integration path.
+    static func integrationBase(_ address: String) throws -> URL {
+        guard let parts = URLComponents(string: address.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw UniFiError(message: "Enter the console address, such as https://192.168.1.1.")
+        }
+        guard parts.scheme == "https" else {
+            throw UniFiError(message: "Use an address that starts with https://.")
+        }
+        guard let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil,
+            parts.query == nil, parts.fragment == nil, ["", "/"].contains(parts.path)
+        else {
+            throw UniFiError(message: "Enter an HTTPS address with no path, such as https://192.168.1.1.")
+        }
+        if let port = parts.port, !(1...65535).contains(port) {
+            throw UniFiError(message: "Enter an HTTPS address with a valid port.")
+        }
+        var base = parts
+        base.path = "/proxy/network/integration"
+        guard let url = base.url else {
+            throw UniFiError(message: "Enter the console address, such as https://192.168.1.1.")
+        }
+        return url
+    }
+}
