@@ -17,9 +17,9 @@ final class UniFiAITests: XCTestCase {
     }
 
     func testParserPlainAnswer() {
-        let (reply, action) = AIResponseParser.parse(#"{"reply": "16 devices are online.", "action": null}"#)
+        let (reply, proposals) = AIResponseParser.parse(#"{"reply": "16 devices are online.", "actions": []}"#)
         XCTAssertEqual(reply, "16 devices are online.")
-        XCTAssertNil(action)
+        XCTAssertTrue(proposals.isEmpty)
     }
 
     func testParserCreatePolicyInFence() {
@@ -28,10 +28,10 @@ final class UniFiAITests: XCTestCase {
             {"reply": "I can block it.", "action": {"type": "create_policy", "name": "Block Guest", "action_type": "BLOCK", "source_zone": "Internal", "destination_zone": "External", "ip_version": "IPV4_AND_IPV6", "logging": false}}
             ```
             """
-        let (reply, action) = AIResponseParser.parse(text)
+        let (reply, proposals) = AIResponseParser.parse(text)
         XCTAssertEqual(reply, "I can block it.")
         XCTAssertEqual(
-            action,
+            proposals.first?.kind,
             .createPolicy(
                 .init(
                     name: "Block Guest", actionType: "BLOCK", sourceZone: "Internal", destinationZone: "External",
@@ -39,15 +39,30 @@ final class UniFiAITests: XCTestCase {
     }
 
     func testParserSetPolicyEnabled() {
-        let (_, action) = AIResponseParser.parse(
-            #"{"reply": "Done.", "action": {"type": "set_policy_enabled", "policy": "Block Guest", "enabled": false}}"#)
-        XCTAssertEqual(action, .setPolicyEnabled(policy: "Block Guest", enabled: false))
+        let (_, proposals) = AIResponseParser.parse(
+            #"{"reply": "Done.", "actions": [{"type": "set_policy_enabled", "why": "Stops the rule.", "policy": "Block Guest", "enabled": false}]}"#)
+        XCTAssertEqual(proposals.first?.kind, .setPolicyEnabled(policy: "Block Guest", enabled: false))
+        XCTAssertEqual(proposals.first?.why, "Stops the rule.")
     }
 
     func testParserFreeTextIsKeptAsReply() {
-        let (reply, action) = AIResponseParser.parse("There are 16 devices online.")
+        let (reply, proposals) = AIResponseParser.parse("There are 16 devices online.")
         XCTAssertEqual(reply, "There are 16 devices online.")
-        XCTAssertNil(action)
+        XCTAssertTrue(proposals.isEmpty)
+    }
+
+    func testParserMultipleActions() {
+        let text = """
+            {"reply": "Two changes.", "actions": [
+              {"type": "set_policy_enabled", "why": "Turns it on.", "policy": "Block Guest", "enabled": true},
+              {"type": "set_policy_logging", "why": "Keeps a record.", "policy": "Allow All Traffic", "logging": true}
+            ]}
+            """
+        let (reply, proposals) = AIResponseParser.parse(text)
+        XCTAssertEqual(reply, "Two changes.")
+        XCTAssertEqual(proposals.count, 2)
+        XCTAssertEqual(proposals[0].why, "Turns it on.")
+        XCTAssertEqual(proposals[1].kind, .setPolicyLogging(policy: "Allow All Traffic", logging: true))
     }
 
     func testChatClientPostsOpenAIRequest() async throws {
@@ -107,10 +122,12 @@ final class UniFiAssistantTests: XCTestCase {
         await assistant.send("block the guest network", store: store, client: ai)
         XCTAssertEqual(assistant.turns.count, 1)
         XCTAssertEqual(assistant.turns[0].reply, "I can block guests.")
-        XCTAssertNotNil(assistant.turns[0].action)
+        XCTAssertEqual(assistant.turns[0].proposals.count, 1)
 
-        await assistant.apply(assistant.turns[0].id, store: store)
-        XCTAssertTrue(assistant.turns[0].applied, assistant.turns[0].error ?? "")
+        assistant.review(assistant.turns[0].id, assistant.turns[0].proposals[0].id)
+        XCTAssertEqual(assistant.turns[0].proposals[0].phase, .reviewing)
+        await assistant.apply(assistant.turns[0].id, assistant.turns[0].proposals[0].id, store: store)
+        XCTAssertEqual(assistant.turns[0].proposals[0].phase, .done)
         let post = try XCTUnwrap(log.calls.first { $0.0 == "POST" })
         XCTAssertEqual(post.1, "v1/sites/s1/firewall/policies")
         XCTAssertTrue(post.2.contains("z-int"), post.2)
@@ -130,8 +147,10 @@ final class UniFiAssistantTests: XCTestCase {
         }
         let assistant = AIAssistant()
         await assistant.send("do it", store: store, client: ai)
-        await assistant.apply(assistant.turns[0].id, store: store)
-        XCTAssertFalse(assistant.turns[0].applied)
-        XCTAssertTrue((assistant.turns[0].error ?? "").contains("Unknown zone"), assistant.turns[0].error ?? "")
+        await assistant.apply(assistant.turns[0].id, assistant.turns[0].proposals[0].id, store: store)
+        guard case .failed(let message) = assistant.turns[0].proposals[0].phase else {
+            return XCTFail("expected a failed phase, got \(assistant.turns[0].proposals[0].phase)")
+        }
+        XCTAssertTrue(message.contains("Unknown zone"), message)
     }
 }

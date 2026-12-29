@@ -765,10 +765,15 @@ struct UniFiAssistantScreen: View {
     @State private var draft = ""
     @State private var showSettings = false
 
+    private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSend: Bool { !trimmed.isEmpty && !assistant.sending }
+    private var settings: AISettings { AISettings.load() }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Label(AISettings.load().model, systemImage: "cpu").smallText()
+                Label(settings.provider.title, systemImage: settings.provider.symbol).smallText()
+                Text("· \(settings.model)").smallText()
                 Spacer()
                 Button("Model settings…") { showSettings = true }.buttonStyle(Quiet())
             }
@@ -776,32 +781,73 @@ struct UniFiAssistantScreen: View {
                 EmptyCard(
                     image: "sparkles", title: "Ask about your network",
                     hint:
-                        "Describe a change (\"block the guest network from reaching the internet\") or ask a question. The model proposes; nothing is sent to the console until you press Apply."
+                        "Ask a question, or describe a change — uSentry asks the model for a plan, you review each change, and only then is it sent to the console."
                 )
+                suggestions
             }
             ForEach(assistant.turns) { turn in
                 UniFiAssistantTurn(turn: turn, store: store, assistant: assistant)
             }
-            HStack(spacing: 8) {
-                TextField("Ask about your network, or describe a change…", text: $draft)
-                    .inputStyle()
-                    .onSubmit { send() }
-                Button("Send") { send() }
-                    .buttonStyle(Primary())
-                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || assistant.sending)
-            }
-            .padding(.top, 4)
             if assistant.sending {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text("Thinking…").smallText()
                 }
             }
+            composer
         }
         .sheet(isPresented: $showSettings) { AISettingsSheet() }
     }
 
+    private var suggestions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Try").eyebrow()
+            HStack(spacing: 8) {
+                suggestion("Make my home network more secure")
+                suggestion("Which devices are offline?")
+                suggestion("Block the guest network from the internet")
+            }
+        }
+    }
+
+    private func suggestion(_ text: String) -> some View {
+        Button {
+            draft = text
+            send()
+        } label: {
+            Text(text).font(.ui(12, .medium)).foregroundStyle(Color.ink)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Capsule().fill(Brand.slate.opacity(0.45)))
+                .overlay(Capsule().strokeBorder(Brand.teal.opacity(0.25)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var composer: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                TextField("Make my home network more secure", text: $draft)
+                    .textFieldStyle(.plain).font(.ui(14)).foregroundStyle(Color.ink)
+                    .onSubmit { send() }
+                Button { send() } label: {
+                    Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(canSend ? Brand.teal : Brand.slate.opacity(0.8)))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canSend)
+                .help("Send")
+            }
+            .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
+            .background(Capsule().fill(Brand.slate.opacity(0.45)))
+            .overlay(Capsule().strokeBorder(Brand.teal.opacity(0.25)))
+            Text("AI can be wrong. Nothing changes until you apply it.").smallText()
+        }
+        .padding(.top, 4)
+    }
+
     private func send() {
+        guard canSend else { return }
         let text = draft
         draft = ""
         Task { await assistant.send(text, store: store) }
@@ -814,98 +860,207 @@ struct UniFiAssistantTurn: View {
     var assistant: AIAssistant
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Spacer()
                 Text(turn.prompt)
                     .font(.ui(13)).foregroundStyle(Color.ink)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Brand.teal.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Brand.slate.opacity(0.8), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
+            if !turn.reply.isEmpty {
+                Text(turn.reply).font(.ui(13)).foregroundStyle(Color.ink).lineSpacing(2)
+            }
+            if let error = turn.error { Text(error).font(.ui(12)).foregroundStyle(Color.coral) }
+            ForEach(Array(turn.proposals.enumerated()), id: \.element.id) { index, item in
+                UniFiProposalCard(number: index + 1, item: item, turnID: turn.id, store: store, assistant: assistant)
+            }
+            if turn.proposals.count > 1 {
+                Text("\(turn.proposals.count) actions found").smallText()
+            }
+        }
+    }
+}
+
+/// One suggested change: numbered kind line, title, label rows, the model's why, and the review flow.
+struct UniFiProposalCard: View {
+    let number: Int
+    let item: AIAssistant.Proposal
+    let turnID: UUID
+    var store: UniFiStore
+    var assistant: AIAssistant
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
-                IconBox(name: "sparkles", tint: .accent, size: 30)
-                VStack(alignment: .leading, spacing: 8) {
-                    if !turn.reply.isEmpty {
-                        Text(turn.reply).font(.ui(13)).foregroundStyle(Color.ink)
-                    }
-                    if let error = turn.error { Text(error).font(.ui(12)).foregroundStyle(Color.coral) }
-                    if let action = turn.action, !turn.applied, !turn.dismissed {
-                        proposal(action)
-                    }
-                    if turn.applied {
-                        Badge(title: "Applied", tone: .lime, icon: "checkmark")
+                IconBox(name: icon, tint: tint, size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(number). \(kindTitle)").smallText()
+                    Text(title).titleFont(14)
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(rows, id: \.0) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(row.0).smallText().frame(width: 70, alignment: .leading)
+                        Text(row.1).font(.ui(12, .semibold)).foregroundStyle(Color.ink)
                     }
                 }
-                Spacer(minLength: 0)
             }
-        }
-    }
-
-    @ViewBuilder private func proposal(_ action: AIAction) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title(action)).titleFont(13)
-            Text(detail(action)).smallText()
-            HStack(spacing: 8) {
-                Button("Apply") { Task { await assistant.apply(turn.id, store: store) } }
-                    .buttonStyle(Primary())
-                    .disabled(store.writing)
-                Button("Dismiss") { assistant.dismiss(turn.id) }.buttonStyle(Quiet())
+            if !item.proposal.why.isEmpty {
+                Text(item.proposal.why).smallText().fixedSize(horizontal: false, vertical: true)
             }
+            footer
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Brand.slate.opacity(0.45)))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Brand.teal.opacity(0.25))
-        )
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Brand.slate.opacity(0.35)))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
     }
 
-    private func title(_ action: AIAction) -> String {
-        switch action {
-        case .createPolicy(let p):
-            return "Create firewall policy “\(p.name)”"
-        case .setPolicyEnabled(let name, let enabled):
-            return (enabled ? "Enable policy “" : "Disable policy “") + name + "”"
-        case .setPolicyLogging(let name, let logging):
-            return (logging ? "Turn on logging for “" : "Turn off logging for “") + name + "”"
+    @ViewBuilder private var footer: some View {
+        switch item.phase {
+        case .review:
+            Button { assistant.review(turnID, item.id) } label: {
+                Text("Review").font(.ui(13, .semibold)).foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity).padding(.vertical, 7)
+                    .background(Capsule().fill(Brand.slate.opacity(0.7)))
+            }
+            .buttonStyle(.plain)
+        case .reviewing:
+            HStack(spacing: 8) {
+                Button { Task { await assistant.apply(turnID, item.id, store: store) } } label: {
+                    Text("Apply change").font(.ui(13, .semibold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).padding(.vertical, 7)
+                        .background(Capsule().fill(Brand.teal))
+                }
+                .buttonStyle(.plain)
+                .disabled(store.writing)
+                Button { assistant.cancelReview(turnID, item.id) } label: {
+                    Text("Cancel").font(.ui(13, .medium)).foregroundStyle(Color.ink)
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(Capsule().fill(Brand.slate.opacity(0.5)))
+                }
+                .buttonStyle(.plain)
+            }
+        case .applying:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Applying…").smallText()
+            }
+        case .done:
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.lime)
+                Text("Done").font(.ui(13, .semibold)).foregroundStyle(Color.ink)
+            }
+        case .failed(let message):
+            Text(message).font(.ui(12)).foregroundStyle(Color.coral).fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func detail(_ action: AIAction) -> String {
-        switch action {
+    private var kind: AIProposal.Kind { item.proposal.kind }
+
+    private var icon: String {
+        switch kind {
+        case .createPolicy: return "shield.lefthalf.filled"
+        case .setPolicyEnabled: return "power"
+        case .setPolicyLogging: return "doc.text"
+        }
+    }
+
+    private var tint: Color {
+        switch kind {
+        case .createPolicy(let p): return p.actionType == "BLOCK" ? .coral : .lime
+        case .setPolicyEnabled: return .accent
+        case .setPolicyLogging: return .ice
+        }
+    }
+
+    private var kindTitle: String {
+        switch kind {
+        case .createPolicy: return "New firewall policy"
+        case .setPolicyEnabled, .setPolicyLogging: return "Edit rule"
+        }
+    }
+
+    private var title: String {
+        switch kind {
+        case .createPolicy(let p): return p.name
+        case .setPolicyEnabled(let name, _), .setPolicyLogging(let name, _): return name
+        }
+    }
+
+    private var rows: [(String, String)] {
+        switch kind {
         case .createPolicy(let p):
-            return "\(p.actionType) · \(p.sourceZone) → \(p.destinationZone) · \(p.ipVersion)"
-        case .setPolicyEnabled(_, let enabled):
-            return enabled ? "It takes effect immediately." : "It stops being enforced immediately."
-        case .setPolicyLogging:
-            return "Logging changes apply immediately."
+            return [
+                ("Action", p.actionType),
+                ("Zones", "\(p.sourceZone) → \(p.destinationZone)"),
+                ("IP version", p.ipVersion),
+                ("Logging", p.logging ? "On" : "Off"),
+            ]
+        case .setPolicyEnabled(let name, let enabled):
+            return [("Policy", name), ("Enabled", enabled ? "On" : "Off")]
+        case .setPolicyLogging(let name, let logging):
+            return [("Policy", name), ("Logging", logging ? "On" : "Off")]
         }
     }
 }
 
 struct AISettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var provider = AISettings.load().provider
     @State private var endpoint = AISettings.load().endpoint
     @State private var model = AISettings.load().model
-    @State private var key = AIKey.read()
+    @State private var key = AIKey.read(AISettings.load().provider)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Model").font(Brand.display(20, .bold)).foregroundStyle(Color.ink)
-            Text(
-                "Any OpenAI-compatible endpoint: Ollama on this Mac (http://127.0.0.1:11434), another machine on your network, or a cloud API (key required)."
-            )
-            .smallText()
+            Text("Pick one, and switch whenever you like.").smallText()
+            HStack(spacing: 10) {
+                ForEach(AIProvider.allCases) { option in
+                    Button { select(option) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Image(systemName: option.symbol).font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(option == provider ? Brand.teal : .secondary)
+                            Spacer(minLength: 0)
+                            Text(option.title).titleFont(13)
+                            Text(option.subtitle).smallText().lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(
+                                Brand.slate.opacity(option == provider ? 0.9 : 0.4))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(
+                                option == provider ? Brand.teal.opacity(0.6) : Color.clear)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
             VStack(alignment: .leading, spacing: 10) {
                 UniFiField(label: "Endpoint") { TextField("http://127.0.0.1:11434", text: $endpoint) }
                 UniFiField(label: "Model") { TextField("qwen3:4b", text: $model) }
-                UniFiField(label: "API key") { SecureField("not needed for local models", text: $key) }
+                UniFiField(label: "API key") {
+                    SecureField(
+                        provider.needsKey ? "paste your \(provider.title) API key" : "not needed for local models",
+                        text: $key)
+                }
             }
             .panel()
+            Text(
+                "Passwords and keys are never sent — the AI sees settings such as rules and device names, not your API key."
+            )
+            .smallText()
             HStack(spacing: 10) {
                 Button("Save") {
-                    AISettings(endpoint: endpoint, model: model).save()
-                    AIKey.write(key)
+                    AIKey.write(key, provider: provider)
+                    AISettings(provider: provider, endpoint: endpoint, model: model).save()
                     dismiss()
                 }
                 .buttonStyle(Primary())
@@ -914,7 +1069,14 @@ struct AISettingsSheet: View {
         }
         .padding(22)
         .background(Color.page)
-        .frame(width: 560)
+        .frame(width: 620)
+    }
+
+    private func select(_ option: AIProvider) {
+        provider = option
+        endpoint = option.endpoint
+        model = option.defaultModel
+        key = AIKey.read(option)
     }
 }
 

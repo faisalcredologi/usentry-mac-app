@@ -2,12 +2,73 @@ import Foundation
 import Observation
 import Security
 
+// MARK: - Providers
+
+/// The AI you already use: a local model on this Mac or a cloud subscription.
+enum AIProvider: String, Codable, CaseIterable, Identifiable {
+    case local
+    case gemini
+    case chatgpt
+    case claude
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .local: return "Local model"
+        case .gemini: return "Gemini"
+        case .chatgpt: return "ChatGPT"
+        case .claude: return "Claude"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .local: return "On your own computer"
+        case .gemini: return "Your Google subscription"
+        case .chatgpt: return "Your ChatGPT subscription"
+        case .claude: return "Your Claude subscription"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .local: return "desktopcomputer"
+        case .gemini: return "sparkle"
+        case .chatgpt: return "bubble.left.and.bubble.right"
+        case .claude: return "text.bubble"
+        }
+    }
+
+    /// OpenAI-compatible chat-completions endpoint for this provider.
+    var endpoint: String {
+        switch self {
+        case .local: return "http://127.0.0.1:11434"
+        case .gemini: return "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        case .chatgpt: return "https://api.openai.com/v1/chat/completions"
+        case .claude: return "https://api.anthropic.com/v1/chat/completions"
+        }
+    }
+
+    var defaultModel: String {
+        switch self {
+        case .local: return "qwen3:4b"
+        case .gemini: return "gemini-2.5-flash"
+        case .chatgpt: return "gpt-4.1-mini"
+        case .claude: return "claude-sonnet-4-5"
+        }
+    }
+
+    var needsKey: Bool { self != .local }
+}
+
 // MARK: - Settings
 
-/// The model endpoint: any OpenAI-compatible server — Ollama on this Mac, another machine, or a cloud API.
+/// Which provider is selected and its endpoint/model. The API key lives in the Keychain per provider.
 struct AISettings: Codable, Equatable {
-    var endpoint = "http://127.0.0.1:11434"
-    var model = "qwen3:4b"
+    var provider: AIProvider = .local
+    var endpoint = AIProvider.local.endpoint
+    var model = AIProvider.local.defaultModel
 
     static let defaultsKey = "usentryAISettings"
 
@@ -22,30 +83,42 @@ struct AISettings: Codable, Equatable {
         if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.defaultsKey) }
     }
 
-    /// Accepts `http://host:port`, `…/v1` or the full `…/v1/chat/completions`.
+    /// Accepts `http://host:port`, `…/v1`, `…/v1beta/openai` or a full `…/chat/completions`.
     var chatURL: URL? {
         var text = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         while text.hasSuffix("/") { text.removeLast() }
         guard !text.isEmpty else { return nil }
         if text.hasSuffix("/chat/completions") { return URL(string: text) }
-        if text.hasSuffix("/v1") { return URL(string: text + "/chat/completions") }
+        if text.hasSuffix("/v1") || text.hasSuffix("/openai") { return URL(string: text + "/chat/completions") }
         return URL(string: text + "/v1/chat/completions")
+    }
+
+    enum CodingKeys: String, CodingKey { case provider, endpoint, model }
+}
+
+extension AISettings {
+    /// Tolerates settings saved before the provider picker existed.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        provider = try container.decodeIfPresent(AIProvider.self, forKey: .provider) ?? .local
+        endpoint = try container.decodeIfPresent(String.self, forKey: .endpoint) ?? provider.endpoint
+        model = try container.decodeIfPresent(String.self, forKey: .model) ?? provider.defaultModel
     }
 }
 
-/// The API key for a cloud endpoint (local models need none). Keychain only, never UserDefaults.
+/// The API key for a cloud provider (local models need none). Keychain only, one item per provider.
 enum AIKey {
     static let service = "local.usentry.unifi.ai"
 
-    private static var query: [String: Any] {
+    private static func query(_ provider: AIProvider) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-            kSecAttrAccount as String: "apiKey",
+            kSecAttrAccount as String: provider.rawValue,
         ]
     }
 
-    static func read() -> String {
-        var q = query
+    static func read(_ provider: AIProvider) -> String {
+        var q = query(provider)
         q[kSecReturnData as String] = true
         var value: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess, let data = value as? Data else {
@@ -54,22 +127,22 @@ enum AIKey {
         return String(data: data, encoding: .utf8) ?? ""
     }
 
-    static func write(_ key: String) {
+    static func write(_ key: String, provider: AIProvider) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            clear()
+            clear(provider)
             return
         }
         let changes: [String: Any] = [
             kSecValueData as String: Data(trimmed.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
         ]
-        if SecItemUpdate(query as CFDictionary, changes as CFDictionary) == errSecItemNotFound {
-            SecItemAdd(query.merging(changes) { _, new in new } as CFDictionary, nil)
+        if SecItemUpdate(query(provider) as CFDictionary, changes as CFDictionary) == errSecItemNotFound {
+            SecItemAdd(query(provider).merging(changes) { _, new in new } as CFDictionary, nil)
         }
     }
 
-    static func clear() { SecItemDelete(query as CFDictionary) }
+    static func clear(_ provider: AIProvider) { SecItemDelete(query(provider) as CFDictionary) }
 }
 
 // MARK: - Client
@@ -79,7 +152,7 @@ struct AIError: LocalizedError, Equatable {
     var errorDescription: String? { message }
 }
 
-/// OpenAI-compatible chat client. Works with Ollama (local or `:cloud` models), LM Studio and hosted APIs.
+/// OpenAI-compatible chat client: Ollama (local or `:cloud`), Gemini, ChatGPT, Claude and anything else.
 struct AIClient: Sendable {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
 
@@ -88,18 +161,18 @@ struct AIClient: Sendable {
     let key: String
     let send: Transport
 
-    init(settings: AISettings = .load(), key: String = AIKey.read(), send: Transport? = nil) throws {
+    init(settings: AISettings = .load(), key: String? = nil, send: Transport? = nil) throws {
         guard let url = settings.chatURL else { throw AIError(message: "Set a model endpoint first.") }
         let model = settings.model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !model.isEmpty else { throw AIError(message: "Set a model name first.") }
         self.url = url
         self.model = model
-        self.key = key
+        self.key = key ?? AIKey.read(settings.provider)
         self.send =
             send
             ?? { request in
                 let config = URLSessionConfiguration.ephemeral
-                config.timeoutIntervalForRequest = 120
+                config.timeoutIntervalForRequest = 240
                 config.timeoutIntervalForResource = 600
                 let session = URLSession(configuration: config)
                 let (data, response) = try await session.data(for: request)
@@ -124,6 +197,9 @@ struct AIClient: Sendable {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if !key.isEmpty { request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        if url.host?.contains("anthropic.com") == true {
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let (data, response) = try await send(request)
         guard (200..<300).contains(response.statusCode) else {
@@ -141,7 +217,8 @@ struct AIClient: Sendable {
 
 // MARK: - Proposals
 
-enum AIAction: Equatable {
+/// One change the model suggests. Nothing is sent to the console until the person reviews and applies it.
+struct AIProposal: Equatable {
     struct CreatePolicy: Equatable {
         var name: String
         var actionType: String
@@ -150,47 +227,56 @@ enum AIAction: Equatable {
         var ipVersion: String
         var logging: Bool
     }
-    case createPolicy(CreatePolicy)
-    case setPolicyEnabled(policy: String, enabled: Bool)
-    case setPolicyLogging(policy: String, logging: Bool)
+
+    enum Kind: Equatable {
+        case createPolicy(CreatePolicy)
+        case setPolicyEnabled(policy: String, enabled: Bool)
+        case setPolicyLogging(policy: String, logging: Bool)
+    }
+
+    let kind: Kind
+    var why: String = ""
 }
 
 enum AIResponseParser {
-    /// Parses the model's reply: a JSON object with `reply` and an optional `action`.
-    static func parse(_ text: String) -> (reply: String, action: AIAction?) {
+    /// Parses the model's reply: a JSON object with `reply` and an optional `actions` list.
+    static func parse(_ text: String) -> (reply: String, proposals: [AIProposal]) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let object = jsonObject(in: trimmed) else { return (trimmed, nil) }
+        guard let object = jsonObject(in: trimmed) else { return (trimmed, []) }
         let reply = (object["reply"] as? String) ?? (trimmed.isEmpty ? "" : trimmed)
-        guard let action = object["action"] as? [String: Any], let type = action["type"] as? String else {
-            return (reply, nil)
+        var raw: [[String: Any]] = []
+        if let list = object["actions"] as? [[String: Any]] {
+            raw = list
+        } else if let single = object["action"] as? [String: Any] {
+            raw = [single]
         }
+        return (reply, raw.compactMap(proposal))
+    }
+
+    static func proposal(_ raw: [String: Any]) -> AIProposal? {
+        guard let type = raw["type"] as? String else { return nil }
+        let why = (raw["why"] as? String) ?? ""
         switch type {
         case "create_policy":
-            guard let name = action["name"] as? String,
-                let actionType = (action["action_type"] as? String)?.uppercased(),
-                let source = action["source_zone"] as? String,
-                let destination = action["destination_zone"] as? String
-            else { return (reply, nil) }
-            return (
-                reply,
-                .createPolicy(
-                    AIAction.CreatePolicy(
+            guard let name = raw["name"] as? String,
+                let actionType = (raw["action_type"] as? String)?.uppercased(),
+                let source = raw["source_zone"] as? String,
+                let destination = raw["destination_zone"] as? String
+            else { return nil }
+            return AIProposal(
+                kind: .createPolicy(
+                    .init(
                         name: name, actionType: actionType == "ALLOW" ? "ALLOW" : "BLOCK", sourceZone: source,
-                        destinationZone: destination, ipVersion: (action["ip_version"] as? String) ?? "IPV4_AND_IPV6",
-                        logging: (action["logging"] as? Bool) ?? false))
-            )
+                        destinationZone: destination, ipVersion: (raw["ip_version"] as? String) ?? "IPV4_AND_IPV6",
+                        logging: (raw["logging"] as? Bool) ?? false)), why: why)
         case "set_policy_enabled":
-            guard let policy = action["policy"] as? String, let enabled = action["enabled"] as? Bool else {
-                return (reply, nil)
-            }
-            return (reply, .setPolicyEnabled(policy: policy, enabled: enabled))
+            guard let policy = raw["policy"] as? String, let enabled = raw["enabled"] as? Bool else { return nil }
+            return AIProposal(kind: .setPolicyEnabled(policy: policy, enabled: enabled), why: why)
         case "set_policy_logging":
-            guard let policy = action["policy"] as? String, let logging = action["logging"] as? Bool else {
-                return (reply, nil)
-            }
-            return (reply, .setPolicyLogging(policy: policy, logging: logging))
+            guard let policy = raw["policy"] as? String, let logging = raw["logging"] as? Bool else { return nil }
+            return AIProposal(kind: .setPolicyLogging(policy: policy, logging: logging), why: why)
         default:
-            return (reply, nil)
+            return nil
         }
     }
 
@@ -214,15 +300,22 @@ enum AIResponseParser {
 
 // MARK: - Assistant
 
-/// One conversation with the model. Nothing reaches the console until the person presses Apply.
+/// One conversation with the model: a prompt, a plain answer, and the changes it suggests.
 @MainActor @Observable final class AIAssistant {
+    /// One suggested change and where it is in the review flow.
+    struct Proposal: Identifiable {
+        enum Phase: Equatable { case review, reviewing, applying, done, failed(String) }
+
+        let id = UUID()
+        let proposal: AIProposal
+        var phase: Phase = .review
+    }
+
     struct Turn: Identifiable {
         let id = UUID()
         let prompt: String
         var reply = ""
-        var action: AIAction?
-        var applied = false
-        var dismissed = false
+        var proposals: [Proposal] = []
         var error: String?
     }
 
@@ -231,16 +324,19 @@ enum AIResponseParser {
 
     static let systemPrompt = """
         You are uSentry's network assistant for a UniFi Network console. You answer questions about the network \
-        and you can propose changes. You never change anything yourself: the person reviews and applies every change.
+        and you can suggest changes. You never change anything yourself: the person reviews and applies each change.
 
         Reply with ONE JSON object and nothing else, in one of these shapes:
-        {"reply": "<short answer>", "action": null}
-        {"reply": "<short answer>", "action": {"type": "create_policy", "name": "<name>", "action_type": "BLOCK" or "ALLOW", "source_zone": "<zone name>", "destination_zone": "<zone name>", "ip_version": "IPV4_AND_IPV6", "logging": false}}
-        {"reply": "<short answer>", "action": {"type": "set_policy_enabled", "policy": "<policy name or id>", "enabled": true}}
-        {"reply": "<short answer>", "action": {"type": "set_policy_logging", "policy": "<policy name or id>", "logging": true}}
+        {"reply": "<short plain answer>", "actions": []}
+        {"reply": "<short plain answer>", "actions": [
+          {"type": "create_policy", "why": "<one sentence>", "name": "<policy name>", "action_type": "BLOCK" or "ALLOW", "source_zone": "<zone name>", "destination_zone": "<zone name>", "ip_version": "IPV4_AND_IPV6", "logging": false},
+          {"type": "set_policy_enabled", "why": "<one sentence>", "policy": "<policy name or id>", "enabled": false},
+          {"type": "set_policy_logging", "why": "<one sentence>", "policy": "<policy name or id>", "logging": true}
+        ]}
 
-        Rules: only those three action types exist. System-defined and derived policies cannot be changed (the \
-        console refuses it). Use zone names exactly as listed in the context. Keep `reply` short and plain.
+        Rules: only those three action types exist. System-defined and derived policies cannot be changed \
+        (the console refuses it). Use zone names exactly as listed in the context. Keep `reply` short and plain \
+        (2-4 sentences), and use `why` for one sentence on what the change does.
         """
 
     func send(_ prompt: String, store: UniFiStore, client: AIClient? = nil) async {
@@ -256,23 +352,34 @@ enum AIResponseParser {
                 system: Self.systemPrompt, user: context(store) + "\n\nREQUEST: " + text)
             let parsed = AIResponseParser.parse(answer)
             turns[index].reply = parsed.reply
-            turns[index].action = parsed.action
+            turns[index].proposals = parsed.proposals.map { Proposal(proposal: $0) }
         } catch {
             turns[index].error = error.localizedDescription
         }
     }
 
-    /// Applies the proposal after the person pressed Apply; reloads the store on success.
-    func apply(_ id: UUID, store: UniFiStore) async {
-        guard let index = turns.firstIndex(where: { $0.id == id }), let action = turns[index].action else { return }
+    func review(_ turnID: UUID, _ proposalID: UUID) {
+        update(turnID, proposalID) { $0.phase = .reviewing }
+    }
+
+    func cancelReview(_ turnID: UUID, _ proposalID: UUID) {
+        update(turnID, proposalID) { if $0.phase == .reviewing { $0.phase = .review } }
+    }
+
+    /// Applies one proposal after the person pressed Review → Apply; the store reloads on success.
+    func apply(_ turnID: UUID, _ proposalID: UUID, store: UniFiStore) async {
+        guard let turn = turns.firstIndex(where: { $0.id == turnID }),
+            let index = turns[turn].proposals.firstIndex(where: { $0.id == proposalID })
+        else { return }
+        turns[turn].proposals[index].phase = .applying
         var ok = false
-        switch action {
+        switch turns[turn].proposals[index].proposal.kind {
         case .createPolicy(let p):
             let zoneID = { (name: String) in
                 store.zones.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.id
             }
             guard let source = zoneID(p.sourceZone), let destination = zoneID(p.destinationZone) else {
-                turns[index].error = "Unknown zone: \(p.sourceZone) → \(p.destinationZone)."
+                turns[turn].proposals[index].phase = .failed("Unknown zone: \(p.sourceZone) → \(p.destinationZone).")
                 return
             }
             ok = await store.createPolicy(
@@ -280,34 +387,32 @@ enum AIResponseParser {
                 ipVersion: p.ipVersion, logging: p.logging)
         case .setPolicyEnabled(let name, let enabled):
             guard let policy = findPolicy(name, in: store) else {
-                turns[index].error = "No policy named “\(name)”."
+                turns[turn].proposals[index].phase = .failed("No policy named “\(name)”.")
                 return
             }
             ok = await store.setPolicyEnabled(policy, enabled: enabled)
         case .setPolicyLogging(let name, let logging):
             guard let policy = findPolicy(name, in: store) else {
-                turns[index].error = "No policy named “\(name)”."
+                turns[turn].proposals[index].phase = .failed("No policy named “\(name)”.")
                 return
             }
             ok = await store.setPolicyLogging(policy, enabled: logging)
         }
-        if ok {
-            turns[index].applied = true
-            turns[index].error = nil
-        } else {
-            turns[index].error = store.writeError ?? "The change was not applied."
-        }
+        turns[turn].proposals[index].phase = ok ? .done : .failed(store.writeError ?? "The change was not applied.")
     }
 
-    func dismiss(_ id: UUID) {
-        if let index = turns.firstIndex(where: { $0.id == id }) { turns[index].dismissed = true }
+    private func update(_ turnID: UUID, _ proposalID: UUID, _ change: (inout Proposal) -> Void) {
+        guard let turn = turns.firstIndex(where: { $0.id == turnID }),
+            let index = turns[turn].proposals.firstIndex(where: { $0.id == proposalID })
+        else { return }
+        change(&turns[turn].proposals[index])
     }
 
     private func findPolicy(_ name: String, in store: UniFiStore) -> UniFiFirewallPolicy? {
         store.policies.first { $0.id == name || $0.name.caseInsensitiveCompare(name) == .orderedSame }
     }
 
-    /// A compact description of the network the model can reason about.
+    /// A compact description of the network the model can reason about. Never includes the API key.
     private func context(_ store: UniFiStore) -> String {
         var lines: [String] = []
         lines.append("NETWORK CONTEXT")

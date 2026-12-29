@@ -112,7 +112,7 @@ final class UniFiLiveTests: XCTestCase {
             store: store, client: ai)
         let turn = try XCTUnwrap(assistant.turns.first)
         XCTAssertNil(turn.error, turn.error ?? "")
-        XCTAssertNotNil(turn.action, "no action parsed from reply: \(turn.reply.prefix(200))")
+        XCTAssertFalse(turn.proposals.isEmpty, "no proposal parsed from reply: \(turn.reply.prefix(200))")
         if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
     }
 }
