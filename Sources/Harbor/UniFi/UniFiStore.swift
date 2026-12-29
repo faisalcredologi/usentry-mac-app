@@ -9,6 +9,7 @@ import Observation
         case clients = "Clients"
         case networks = "Networks & Wi-Fi"
         case firewall = "Firewall"
+        case assistant = "Assistant"
         var id: String { rawValue }
     }
 
@@ -84,6 +85,44 @@ import Observation
         return await write("Firewall logging") {
             _ = try await client.patch(
                 "v1/sites/\(site.id)/firewall/policies/\(policy.id)", ["loggingEnabled": enabled])
+        }
+    }
+
+    /// Creates a firewall policy (POST). The console only lets you edit policies created this way.
+    @discardableResult
+    func createPolicy(
+        name: String, actionType: String, sourceZoneId: String, destinationZoneId: String,
+        ipVersion: String = "IPV4_AND_IPV6", logging: Bool = false
+    ) async -> Bool {
+        guard let site else { return false }
+        return await write("New policy") {
+            let body: [String: Any] = [
+                "enabled": true,
+                "name": name,
+                "action": ["type": actionType],
+                "source": ["zoneId": sourceZoneId],
+                "destination": ["zoneId": destinationZoneId],
+                "ipProtocolScope": ["ipVersion": ipVersion],
+                "loggingEnabled": logging,
+                "reportFlowEnabled": false,
+            ]
+            _ = try await client.perform(
+                "POST", "v1/sites/\(site.id)/firewall/policies",
+                body: try JSONSerialization.data(withJSONObject: body))
+        }
+    }
+
+    /// Deletes a firewall policy (DELETE). System-defined and derived policies are refused by the console.
+    @discardableResult
+    func deletePolicy(_ policy: UniFiFirewallPolicy) async -> Bool {
+        guard let site else { return false }
+        guard policy.isUserDefined else {
+            writeError =
+                "Delete policy: “\(policy.name)” is managed by UniFi and cannot be deleted through the API."
+            return false
+        }
+        return await write("Delete policy") {
+            _ = try await client.perform("DELETE", "v1/sites/\(site.id)/firewall/policies/\(policy.id)")
         }
     }
 

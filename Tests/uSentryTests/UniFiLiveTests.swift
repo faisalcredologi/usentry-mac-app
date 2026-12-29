@@ -77,4 +77,42 @@ final class UniFiLiveTests: XCTestCase {
         }
         if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
     }
+
+    /// Live AI check with a local Ollama model (set USENTRY_LIVE_AI_MODEL, e.g. qwen3:4b).
+    @MainActor
+    func testAssistantWithLocalModel() async throws {
+        guard let model = ProcessInfo.processInfo.environment["USENTRY_LIVE_AI_MODEL"], !model.isEmpty else {
+            throw XCTSkip("Set USENTRY_LIVE_AI_MODEL to run the live AI check.")
+        }
+        let (address, key) = try live()
+        let store = UniFiStore(client: try UniFiClient(address: address, key: key))
+        await store.load()
+        let assistant = AIAssistant()
+        let ai = try AIClient(settings: AISettings(endpoint: "http://127.0.0.1:11434", model: model))
+        await assistant.send("How many devices are online? Reply briefly.", store: store, client: ai)
+        let turn = try XCTUnwrap(assistant.turns.first)
+        XCTAssertNil(turn.error, turn.error ?? "")
+        XCTAssertFalse(turn.reply.isEmpty, "empty reply from \(model)")
+        if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
+    }
+
+    /// The local model should answer with the JSON proposal shape (parsed, never applied).
+    @MainActor
+    func testAssistantProposesPolicy() async throws {
+        guard let model = ProcessInfo.processInfo.environment["USENTRY_LIVE_AI_MODEL"], !model.isEmpty else {
+            throw XCTSkip("Set USENTRY_LIVE_AI_MODEL to run the live AI check.")
+        }
+        let (address, key) = try live()
+        let store = UniFiStore(client: try UniFiClient(address: address, key: key))
+        await store.load()
+        let assistant = AIAssistant()
+        let ai = try AIClient(settings: AISettings(endpoint: "http://127.0.0.1:11434", model: model))
+        await assistant.send(
+            "Propose a firewall policy named Block Test that blocks traffic from the Internal zone to the External zone.",
+            store: store, client: ai)
+        let turn = try XCTUnwrap(assistant.turns.first)
+        XCTAssertNil(turn.error, turn.error ?? "")
+        XCTAssertNotNil(turn.action, "no action parsed from reply: \(turn.reply.prefix(200))")
+        if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
+    }
 }

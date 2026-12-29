@@ -4,10 +4,12 @@ import SwiftUI
 struct UniFiRootView: View {
     @State private var store: UniFiStore
     @Binding var tab: UniFiStore.Tab
+    var assistant: AIAssistant
 
-    init(store: UniFiStore, tab: Binding<UniFiStore.Tab>) {
+    init(store: UniFiStore, tab: Binding<UniFiStore.Tab>, assistant: AIAssistant) {
         _store = State(initialValue: store)
         _tab = tab
+        self.assistant = assistant
     }
 
     var body: some View {
@@ -73,6 +75,7 @@ struct UniFiRootView: View {
         case .clients: UniFiClientsScreen(store: store)
         case .networks: UniFiNetworksScreen(store: store)
         case .firewall: UniFiFirewallScreen(store: store)
+        case .assistant: UniFiAssistantScreen(store: store, assistant: assistant)
         }
     }
 }
@@ -403,6 +406,157 @@ struct PolicyDetailSheet: View {
         } message: {
             Text(pendingEnable == true ? "It takes effect immediately." : "It stops being enforced immediately.")
         }
+    }
+}
+
+// MARK: - Assistant
+
+struct UniFiAssistantScreen: View {
+    var store: UniFiStore
+    var assistant: AIAssistant
+    @State private var draft = ""
+    @State private var showSettings = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Text("Assistant").titleFont(15)
+                Text(AISettings.load().model).smallText()
+                Spacer()
+                Button("Model settings…") { showSettings = true }.buttonStyle(Quiet())
+            }
+            HStack(spacing: 8) {
+                TextField("Ask about your network, or describe a change…", text: $draft)
+                    .inputStyle()
+                    .onSubmit { send() }
+                Button("Send") { send() }
+                    .buttonStyle(Primary())
+                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || assistant.sending)
+            }
+            if assistant.sending {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Thinking…").smallText()
+                }
+            }
+            if assistant.turns.isEmpty {
+                Text(
+                    "Ask a question, or describe a change. uSentry asks the model for a proposal; nothing is sent to the console until you press Apply."
+                )
+                .smallText()
+            }
+            ForEach(assistant.turns) { turn in
+                UniFiAssistantTurn(turn: turn, store: store, assistant: assistant)
+            }
+        }
+        .sheet(isPresented: $showSettings) { AISettingsSheet() }
+    }
+
+    private func send() {
+        let text = draft
+        draft = ""
+        Task { await assistant.send(text, store: store) }
+    }
+}
+
+struct UniFiAssistantTurn: View {
+    let turn: AIAssistant.Turn
+    var store: UniFiStore
+    var assistant: AIAssistant
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(turn.prompt).titleFont(13)
+            if !turn.reply.isEmpty { Text(turn.reply).font(.ui(13)).foregroundStyle(Color.ink) }
+            if let error = turn.error { Text(error).font(.ui(12)).foregroundStyle(Color.coral) }
+            if let action = turn.action, !turn.applied, !turn.dismissed {
+                proposal(action)
+            }
+            if turn.applied { Text("Applied").font(.ui(12)).foregroundStyle(Color.lime) }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel(10, radius: 14)
+    }
+
+    @ViewBuilder private func proposal(_ action: AIAction) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title(action)).titleFont(13)
+            Text(detail(action)).smallText()
+            HStack(spacing: 8) {
+                Button("Apply") { Task { await assistant.apply(turn.id, store: store) } }
+                    .buttonStyle(Primary())
+                    .disabled(store.writing)
+                Button("Dismiss") { assistant.dismiss(turn.id) }.buttonStyle(Quiet())
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Brand.slate.opacity(0.5)))
+    }
+
+    private func title(_ action: AIAction) -> String {
+        switch action {
+        case .createPolicy(let p):
+            return "Create firewall policy “\(p.name)”"
+        case .setPolicyEnabled(let name, let enabled):
+            return (enabled ? "Enable policy “" : "Disable policy “") + name + "”"
+        case .setPolicyLogging(let name, let logging):
+            return (logging ? "Turn on logging for “" : "Turn off logging for “") + name + "”"
+        }
+    }
+
+    private func detail(_ action: AIAction) -> String {
+        switch action {
+        case .createPolicy(let p):
+            return "\(p.actionType) · \(p.sourceZone) → \(p.destinationZone) · \(p.ipVersion)"
+        case .setPolicyEnabled(_, let enabled):
+            return enabled ? "It takes effect immediately." : "It stops being enforced immediately."
+        case .setPolicyLogging:
+            return "Logging changes apply immediately."
+        }
+    }
+}
+
+struct AISettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var endpoint = AISettings.load().endpoint
+    @State private var model = AISettings.load().model
+    @State private var key = AIKey.read()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Model").titleFont(18)
+            Text(
+                "Any OpenAI-compatible endpoint: Ollama on this Mac (http://127.0.0.1:11434), another machine on your network, or a cloud API (key required)."
+            )
+            .smallText()
+            Grid(alignment: .leading, verticalSpacing: 10) {
+                GridRow {
+                    Text("Endpoint")
+                    TextField("http://127.0.0.1:11434", text: $endpoint).inputStyle()
+                }
+                GridRow {
+                    Text("Model")
+                    TextField("qwen3:4b", text: $model).inputStyle()
+                }
+                GridRow {
+                    Text("API key")
+                    SecureField("not needed for local models", text: $key).inputStyle()
+                }
+            }
+            HStack(spacing: 10) {
+                Button("Save") {
+                    AISettings(endpoint: endpoint, model: model).save()
+                    AIKey.write(key)
+                    dismiss()
+                }
+                .buttonStyle(Primary())
+                Button("Cancel") { dismiss() }.buttonStyle(Quiet())
+            }
+        }
+        .padding(24)
+        .frame(width: 560)
     }
 }
 

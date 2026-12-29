@@ -58,11 +58,12 @@ import SwiftUI
 struct UniFiAppView: View {
     @Bindable var session: UniFiSession
     @State private var connection = UniFiConnectionModel()
+    @State private var assistant = AIAssistant()
 
     var body: some View {
         Group {
             if let store = session.store {
-                UniFiRootView(store: store, tab: $session.tab)
+                UniFiRootView(store: store, tab: $session.tab, assistant: assistant)
                     .toolbar {
                         ToolbarItem {
                             Button("Disconnect") { session.disconnect() }
