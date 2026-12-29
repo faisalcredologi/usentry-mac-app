@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#12234c"/><stop offset="1" stop-color="#050f29"/>
+</linearGradient>
+<linearGradient id="watch" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#43c2b4"/><stop offset="1" stop-color="#1da69a"/>
+</linearGradient>
+<linearGradient id="trace" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#43c2b4"/><stop offset="0.5" stop-color="#43c2b4"/><stop offset="0.5" stop-color="#fe8546"/><stop offset="1" stop-color="#fe8546"/>
+</linearGradient>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ink)"/>
+<path d="M 684 362 C 684 258 348 250 348 388 C 348 518 676 500 676 640 C 676 772 344 778 340 660" fill="none" stroke="url(#trace)" stroke-width="106" stroke-linecap="round"/>
+<circle cx="684" cy="362" r="28" fill="#d4faf4"/>
+</svg>

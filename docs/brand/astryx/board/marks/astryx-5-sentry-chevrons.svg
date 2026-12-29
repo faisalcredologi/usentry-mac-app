@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#12234c"/><stop offset="1" stop-color="#050f29"/>
+</linearGradient>
+<linearGradient id="watch" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#43c2b4"/><stop offset="1" stop-color="#1da69a"/>
+</linearGradient>
+<linearGradient id="trace" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#43c2b4"/><stop offset="0.5" stop-color="#43c2b4"/><stop offset="0.5" stop-color="#fe8546"/><stop offset="1" stop-color="#fe8546"/>
+</linearGradient>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ink)"/>
+<path d="M 356 441 L 512 303 L 668 441" fill="none" stroke="#fe8546" stroke-width="94" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 356 581 L 512 443 L 668 581" fill="none" stroke="#87d8cd" stroke-width="94" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 356 721 L 512 583 L 668 721" fill="none" stroke="#1da69a" stroke-width="94" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "recipe": "astryx-oklch-v1",
+  "generatorVersion": "palette-generator-v1",
+  "candidateFormatVersion": "palette-typescript-v1",
+  "candidateSha256": "34db5ad0dcc28dd224d864e0bac707a7c4e6d14673b1a149d5ed2f3bfd1f347f",
+  "request": {
+    "recipe": "astryx-oklch-v1",
+    "vibrancy": 50,
+    "neutralProfile": "neutral-v1",
+    "modeStrategy": "light-and-dark",
+    "stops": [
+      0,
+      5,
+      10,
+      15,
+      20,
+      25,
+      30,
+      35,
+      40,
+      45,
+      50,
+      55,
+      60,
+      65,
+      70,
+      75,
+      80,
+      85,
+      90,
+      95,
+      100
+    ],
+    "families": [
+      {
+        "id": "signal",
+        "name": "signal",
+        "seed": "#ff7a2f",
+        "kind": "chromatic",
+        "anchors": []
+      },
+      {
+        "id": "watch",
+        "name": "watch",
+        "seed": "#22c7b8",
+        "kind": "chromatic",
+        "anchors": []
+      },
+      {
+        "id": "ink",
+        "name": "ink",
+        "seed": "#111827",
+        "kind": "chromatic",
+        "anchors": []
+      }
+    ]
+  },
+  "diagnostics": {
+    "families": {
+      "signal": {
+        "light": {
+          "monotonic": true,
+          "minimumAdjacentDeltaE": 4.280814759616063,
+          "maximumAdjacentDeltaE": 19.346124422908343,
+          "maximumHueDrift": 16.449279138009445,
+          "hueIdentityRisk": null,
+          "gamutMappedStops": [
+            5,
+            10,
+            15,
+            20,
+            25,
+            30,
+            35,
+            40,
+            45,
+            50,
+            55,
+            75,
+            80,
+            85,
+            90,
+            95,
+            100
+          ],
+          "anchors": []
+        },
+        "dark": {
+          "monotonic": true,
+          "minimumAdjacentDeltaE": 4.165997433582488,
+          "maximumAdjacentDeltaE": 19.346124422908343,
+          "maximumHueDrift": 16.942798957415107,
+          "hueIdentityRisk": null,
+          "gamutMappedStops": [
+            5,
+            10,
+            15,
+            20,
+            25,
+            30,
+            35,
+            40,
+            80,
+            85,
+            90,
+            95,
+            100
+          ],
+          "anchors": []
+        }
+      },
+      "watch": {
+        "light": {
+          "monotonic": true,
+          "minimumAdjacentDeltaE": 4.156490563396339,
+          "maximumAdjacentDeltaE": 18.2638674916746,
+          "maximumHueDrift": 1.407889166325731,
+          "hueIdentityRisk": null,
+          "gamutMappedStops": [
+            5,
+            10,
+            15,
+            20,
+            25,
+            30,
+            35,
+            40,
+            45,
+            50,
+            55,
+            60,
+            100
+          ],
+          "anchors": []
+        },
+        "dark": {
+          "monotonic": true,
+          "minimumAdjacentDeltaE": 4.156490563396339,
+          "maximumAdjacentDeltaE": 18.2638674916746,
+          "maximumHueDrift": 1.407889166325731,
+          "hueIdentityRisk": null,
+          "gamutMappedStops": [
+            5,
+            10,
+            15,
+            20,
+            25,
+            30,
+            35,
+            40,
+            45,
+            50,
+            55,
+            100
+          ],
+          "anchors": []
+        }
+      },
+      "ink": {
+        "light": {
+          "monotonic": true,
+          "minimumAdjacentDeltaE": 4.212864260522216,
+          "maximumAdjacentDeltaE": 18.90741247211723,
+          "maximumHueDrift": 0.3914658240769313,
+          "hueIdentityRisk": null,
+          "gamutMappedStops": [
+            75,
+            80,
+            85,
+            90,
+            95,
+            100
+          ],
+          "anchors": []
+        },
+        "dark": {
+          "monotonic": true,
+          "minimumAdjacentDeltaE": 4.166577239750595,
+          "maximumAdjacentDeltaE": 18.56474174580455,
+          "maximumHueDrift": 0.5575015207532488,
+          "hueIdentityRisk": null,
+          "gamutMappedStops": [
+            80,
+            85,
+            90,
+            95,
+            100
+          ],
+          "anchors": []
+        }
+      }
+    },
+    "coordination": [
+      {
+        "mode": "light",
+        "stop": 50,
+        "closestFamilies": [
+          "watch",
+          "ink"
+        ],
+        "minimumFamilyDeltaE": 14.694405444537487,
+        "strongestFamily": "signal",
+        "weakestFamily": "watch",
+        "chromaRatio": 1.6030236373456497
+      },
+      {
+        "mode": "dark",
+        "stop": 50,
+        "closestFamilies": [
+          "watch",
+          "ink"
+        ],
+        "minimumFamilyDeltaE": 13.372070650375537,
+        "strongestFamily": "signal",
+        "weakestFamily": "watch",
+        "chromaRatio": 1.5305706554772416
+      }
+    ]
+  }
+}
