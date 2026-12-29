@@ -25,15 +25,28 @@ struct UniFiRootView: View {
     private var sidebar: some View {
         List(selection: $tab) {
             Section {
-                ForEach(UniFiStore.Tab.allCases) { item in
-                    Label(item.rawValue, systemImage: item.symbol).tag(item)
-                }
+                sidebarRow(.overview)
             } header: {
                 HStack(spacing: 8) {
                     AppMark(size: 22)
                     Wordmark(size: 14)
                 }
                 .padding(.vertical, 6)
+            }
+            Section("Network") {
+                sidebarRow(.devices)
+                sidebarRow(.clients)
+                sidebarRow(.networks)
+                sidebarRow(.hotspot)
+            }
+            Section("Security") {
+                sidebarRow(.firewall)
+                sidebarRow(.acl)
+                sidebarRow(.dns)
+                sidebarRow(.traffic)
+            }
+            Section {
+                sidebarRow(.assistant)
             }
             Section("Console") {
                 LabeledContent("Site") {
@@ -42,10 +55,39 @@ struct UniFiRootView: View {
                 LabeledContent("Devices") {
                     Text("\(store.onlineDevices) / \(store.devices.count)").font(.ui(12))
                 }
+                if let refreshed = store.refreshed {
+                    LabeledContent("Updated") {
+                        Text(refreshed.formatted(date: .omitted, time: .shortened)).font(.ui(12))
+                    }
+                }
             }
         }
         .listStyle(.sidebar)
         .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 260)
+    }
+
+    private func sidebarRow(_ item: UniFiStore.Tab) -> some View {
+        HStack(spacing: 6) {
+            Label(item.rawValue, systemImage: item.symbol)
+            Spacer(minLength: 4)
+            if let count = sidebarCount(item), count > 0 {
+                Text("\(count)").font(.ui(11, .medium)).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+        .tag(item)
+    }
+
+    private func sidebarCount(_ item: UniFiStore.Tab) -> Int? {
+        switch item {
+        case .devices: return store.devices.count
+        case .clients: return store.clients.count
+        case .firewall: return store.policies.count
+        case .acl: return store.aclRules.count
+        case .dns: return store.dnsPolicies.count
+        case .traffic: return store.trafficLists.count
+        case .hotspot: return store.vouchers.count + store.guests.count
+        default: return nil
+        }
     }
 
     private var detail: some View {
@@ -78,6 +120,8 @@ struct UniFiRootView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background { Ambient(tone: Brand.teal, strength: 1.0).ignoresSafeArea() }
+        .navigationTitle(store.site?.name ?? "uSentry")
+        .navigationSubtitle(tab.rawValue)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Reload", systemImage: "arrow.clockwise") { Task { await store.load() } }
@@ -94,11 +138,15 @@ struct UniFiRootView: View {
 
     @ViewBuilder private var content: some View {
         switch tab {
-        case .overview: UniFiOverviewScreen(store: store)
+        case .overview: UniFiOverviewScreen(store: store, open: { tab = $0 })
         case .devices: UniFiDevicesScreen(store: store)
         case .clients: UniFiClientsScreen(store: store)
         case .networks: UniFiNetworksScreen(store: store)
         case .firewall: UniFiFirewallScreen(store: store)
+        case .acl: UniFiACLScreen(store: store)
+        case .dns: UniFiDNSScreen(store: store)
+        case .traffic: UniFiTrafficScreen(store: store)
+        case .hotspot: UniFiHotspotScreen(store: store)
         case .assistant: UniFiAssistantScreen(store: store, assistant: assistant)
         }
     }
@@ -112,6 +160,7 @@ struct UniFiStat: View {
     let value: String
     var detail: String?
     var tint: Color = .accent
+    var go: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -127,12 +176,15 @@ struct UniFiStat: View {
             }
             Spacer(minLength: 0)
         }
+        .contentShape(Rectangle())
+        .onTapGesture { go?() }
         .panel()
     }
 }
 
 struct UniFiOverviewScreen: View {
     var store: UniFiStore
+    var open: (UniFiStore.Tab) -> Void = { _ in }
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 235), spacing: 14)], spacing: 14) {
@@ -141,20 +193,25 @@ struct UniFiOverviewScreen: View {
                 detail: store.site?.internalReference)
             UniFiStat(
                 icon: "globe", label: "WAN", value: "\(store.wans.count)",
-                detail: store.wans.map(\.name).joined(separator: ", "), tint: .ice)
+                detail: store.wans.map(\.name).joined(separator: ", "), tint: .ice, go: { open(.networks) })
             UniFiStat(
                 icon: "network", label: "Devices", value: "\(store.onlineDevices) / \(store.devices.count)",
-                detail: "online / total")
-            UniFiStat(icon: "laptopcomputer", label: "Clients", value: "\(store.clients.count)", tint: .ice)
+                detail: "online / total", go: { open(.devices) })
+            UniFiStat(
+                icon: "laptopcomputer", label: "Clients", value: "\(store.clients.count)", tint: .ice,
+                go: { open(.clients) })
             UniFiStat(
                 icon: "wifi", label: "Wi-Fi", value: "\(store.wifi.count)",
-                detail: "\(store.wifi.filter { $0.enabled != false }.count) enabled")
-            UniFiStat(icon: "lan", label: "Networks", value: "\(store.networks.count)")
+                detail: "\(store.wifi.filter { $0.enabled != false }.count) enabled", go: { open(.networks) })
+            UniFiStat(
+                icon: "lan", label: "Networks", value: "\(store.networks.count)", go: { open(.networks) })
             UniFiStat(
                 icon: "shield.lefthalf.filled", label: "Firewall policies",
-                value: "\(store.enabledPolicies) / \(store.policies.count)", detail: "enabled / total", tint: .coral)
+                value: "\(store.enabledPolicies) / \(store.policies.count)", detail: "enabled / total", tint: .coral,
+                go: { open(.firewall) })
             UniFiStat(
-                icon: "square.stack.3d.up", label: "Firewall zones", value: "\(store.zones.count)", tint: .coral)
+                icon: "square.stack.3d.up", label: "Firewall zones", value: "\(store.zones.count)", tint: .coral,
+                go: { open(.firewall) })
         }
     }
 }
@@ -230,6 +287,7 @@ struct DeviceDetailSheet: View {
     @State private var detail: UniFiDeviceDetail?
     @State private var stats: UniFiDeviceStatistics?
     @State private var error: String?
+    @State private var confirmRestart = false
 
     var body: some View {
         ScrollView {
@@ -272,6 +330,17 @@ struct DeviceDetailSheet: View {
                     }
                     .panel()
                 }
+                Divider()
+                HStack(spacing: 10) {
+                    Button("Restart device") { confirmRestart = true }
+                        .buttonStyle(Quiet())
+                        .disabled(store.writing)
+                    if store.writing { ProgressView().controlSize(.small) }
+                    Spacer()
+                }
+                if let writeError = store.writeError {
+                    Text(writeError).font(.ui(12)).foregroundStyle(Color.coral)
+                }
             }
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -279,6 +348,14 @@ struct DeviceDetailSheet: View {
         .background(Color.page)
         .frame(width: 520, height: 560)
         .task { await load() }
+        .confirmationDialog(
+            "Restart \(device.name)?", isPresented: $confirmRestart, titleVisibility: .visible
+        ) {
+            Button("Restart", role: .destructive) { Task { _ = await store.restartDevice(device) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The device reboots and its network drops for about a minute.")
+        }
     }
 
     private func load() async {
@@ -446,6 +523,7 @@ struct UniFiNetworksScreen: View {
 
 struct UniFiFirewallScreen: View {
     var store: UniFiStore
+    @State private var query = ""
     @State private var selected: UniFiFirewallPolicy?
 
     private func zoneName(_ id: String?) -> String {
@@ -453,10 +531,22 @@ struct UniFiFirewallScreen: View {
         return store.zones.first { $0.id == id }?.name ?? "—"
     }
 
+    private var filtered: [UniFiFirewallPolicy] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return store.policiesByIndex }
+        return store.policiesByIndex.filter { policy in
+            [
+                policy.name, policy.action.type ?? "", "\(policy.index)",
+                zoneName(policy.source?.zoneId), zoneName(policy.destination?.zoneId),
+            ].contains { $0.lowercased().contains(q) }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Policies").eyebrow()
-            ForEach(store.policiesByIndex) { policy in
+            SearchBox(text: $query, hint: "Filter policies by name, action or zone")
+            Text(filtered.count == store.policiesByIndex.count ? "Policies" : "Policies (\(filtered.count) of \(store.policiesByIndex.count))").eyebrow()
+            ForEach(filtered) { policy in
                 Button { selected = policy } label: {
                     RowHover {
                         HStack(spacing: 12) {
@@ -479,6 +569,7 @@ struct UniFiFirewallScreen: View {
                 }
                 .buttonStyle(.plain)
             }
+            if filtered.isEmpty { Text("No policies match the filter.").smallText() }
             Text("Zones").eyebrow().padding(.top, 8)
             ForEach(store.zones) { zone in
                 RowHover {
@@ -581,6 +672,87 @@ struct PolicyDetailSheet: View {
             Button("Cancel", role: .cancel) { pendingEnable = nil }
         } message: {
             Text(pendingEnable == true ? "It takes effect immediately." : "It stops being enforced immediately.")
+        }
+    }
+}
+
+// MARK: - Access control, DNS, traffic, hotspot
+
+/// A list whose items come straight from an endpoint with an undocumented item schema.
+struct UniFiRecordList: View {
+    let icon: String
+    let title: String
+    let records: [UniFiRecord]
+    let emptyTitle: String
+    let emptyHint: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).eyebrow()
+            if records.isEmpty {
+                EmptyCard(image: icon, title: emptyTitle, hint: emptyHint)
+            } else {
+                ForEach(records) { record in
+                    RowHover {
+                        HStack(spacing: 12) {
+                            IconBox(name: icon, tint: .ice, size: 32)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(record.title).titleFont(13)
+                                if !record.subtitle.isEmpty { Text(record.subtitle).smallText() }
+                            }
+                            Spacer(minLength: 8)
+                            if let enabled = record.enabled {
+                                Badge(title: enabled ? "enabled" : "disabled", tone: enabled ? .lime : .dim)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct UniFiACLScreen: View {
+    var store: UniFiStore
+
+    var body: some View {
+        UniFiRecordList(
+            icon: "list.bullet.rectangle", title: "ACL rules", records: store.aclRules,
+            emptyTitle: "No ACL rules", emptyHint: "ACL rules created in the UniFi Network app appear here.")
+    }
+}
+
+struct UniFiDNSScreen: View {
+    var store: UniFiStore
+
+    var body: some View {
+        UniFiRecordList(
+            icon: "globe.badge.chevron.backward", title: "DNS policies", records: store.dnsPolicies,
+            emptyTitle: "No DNS policies", emptyHint: "Local DNS policies appear here.")
+    }
+}
+
+struct UniFiTrafficScreen: View {
+    var store: UniFiStore
+
+    var body: some View {
+        UniFiRecordList(
+            icon: "square.stack.3d.down.right", title: "Traffic matching lists", records: store.trafficLists,
+            emptyTitle: "No traffic lists", emptyHint: "Traffic matching lists appear here.")
+    }
+}
+
+struct UniFiHotspotScreen: View {
+    var store: UniFiStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            UniFiRecordList(
+                icon: "ticket", title: "Vouchers", records: store.vouchers,
+                emptyTitle: "No vouchers", emptyHint: "Hotspot vouchers generated in the UniFi Network app appear here.")
+            UniFiRecordList(
+                icon: "person.2", title: "Guests", records: store.guests,
+                emptyTitle: "No authorized guests", emptyHint: "Guests authorized through the hotspot appear here.")
         }
     }
 }

@@ -1,0 +1,96 @@
+import XCTest
+
+@testable import uSentry
+
+final class UniFiW4Tests: XCTestCase {
+    private let base = URL(string: "https://192.168.1.1/proxy/network/integration")!
+
+    func testRecordDecodesLooseObject() throws {
+        let json =
+            #"{"id":"r1","name":"Allow printers","enabled":true,"action":"ALLOW","description":"Office","metadata":{"origin":"USER_DEFINED"}}"#
+        let record = try JSONDecoder().decode(UniFiRecord.self, from: Data(json.utf8))
+        XCTAssertEqual(record.id, "r1")
+        XCTAssertEqual(record.title, "Allow printers")
+        XCTAssertEqual(record.enabled, true)
+        XCTAssertTrue(record.subtitle.contains("Office"), record.subtitle)
+        XCTAssertTrue(record.subtitle.contains("action: ALLOW"), record.subtitle)
+    }
+
+    func testRecordFallsBackToMacThenId() throws {
+        let pending = try JSONDecoder().decode(
+            UniFiRecord.self, from: Data(#"{"macAddress":"aa:bb:cc:dd:ee:ff","model":"U6+"}"#.utf8))
+        XCTAssertEqual(pending.id, "aa:bb:cc:dd:ee:ff")
+        XCTAssertEqual(pending.title, "aa:bb:cc:dd:ee:ff")
+
+        let anonymous = try JSONDecoder().decode(UniFiRecord.self, from: Data(#"{"id":"x9","type":"PORTS"}"#.utf8))
+        XCTAssertEqual(anonymous.title, "x9")
+        XCTAssertTrue(anonymous.subtitle.contains("type: PORTS"), anonymous.subtitle)
+    }
+
+    @MainActor private func store(_ table: [String: String], log: ((String, String, String) -> Void)? = nil) -> UniFiStore {
+        UniFiStore(
+            client: UniFiClient(base: base, key: "K") { request in
+                let path = request.url!.path.replacingOccurrences(of: "/proxy/network/integration/", with: "")
+                let body = request.httpBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                log?(request.httpMethod ?? "", path, body)
+                return (
+                    Data((table[path] ?? "{}").utf8),
+                    HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+                )
+            })
+    }
+
+    @MainActor
+    func testStoreLoadsRecords() async {
+        let table: [String: String] = [
+            "v1/sites": #"{"count":1,"data":[{"id":"s1","name":"Default"}]}"#,
+            "v1/sites/s1/acl-rules": #"{"count":1,"data":[{"id":"r1","name":"Allow printers","enabled":true}]}"#,
+            "v1/sites/s1/dns/policies": #"{"count":1,"data":[{"id":"d1","name":"pi.local","type":"A_RECORD","enabled":true}]}"#,
+            "v1/pending-devices": #"{"count":1,"data":[{"macAddress":"aa:bb:cc:dd:ee:ff","model":"U6+"}]}"#,
+            "v1/sites/s1/device-tags": #"{"count":1,"data":[{"name":"6G","deviceIds":["d1"]}]}"#,
+        ]
+        let store = store(table)
+        await store.load()
+        XCTAssertEqual(store.aclRules.first?.title, "Allow printers")
+        XCTAssertEqual(store.dnsPolicies.first?.title, "pi.local")
+        XCTAssertEqual(store.pendingDevices.first?.title, "aa:bb:cc:dd:ee:ff")
+        XCTAssertEqual(store.deviceTags.first?.title, "6G")
+        XCTAssertTrue(store.trafficLists.isEmpty)
+    }
+
+    @MainActor
+    func testRestartDevicePostsAction() async {
+        final class Log: @unchecked Sendable { var calls: [(String, String, String)] = [] }
+        let log = Log()
+        let table: [String: String] = [
+            "v1/sites": #"{"count":1,"data":[{"id":"s1","name":"Default"}]}"#,
+            "v1/sites/s1/devices": #"{"count":1,"data":[{"id":"dev1","name":"AP","model":"U6+","state":"ONLINE"}]}"#,
+        ]
+        let store = store(table) { log.calls.append(($0, $1, $2)) }
+        await store.load()
+        let device = store.devices[0]
+        log.calls.removeAll()
+        let ok = await store.restartDevice(device)
+        XCTAssertTrue(ok, store.writeError ?? "")
+        let post = try! XCTUnwrap(log.calls.first { $0.0 == "POST" })
+        XCTAssertEqual(post.1, "v1/sites/s1/devices/dev1/actions")
+        XCTAssertTrue(post.2.contains("RESTART"), post.2)
+    }
+
+    @MainActor
+    func testAdoptDevicePostsMac() async {
+        final class Log: @unchecked Sendable { var calls: [(String, String, String)] = [] }
+        let log = Log()
+        let table: [String: String] = [
+            "v1/sites": #"{"count":1,"data":[{"id":"s1","name":"Default"}]}"#
+        ]
+        let store = store(table) { log.calls.append(($0, $1, $2)) }
+        await store.load()
+        log.calls.removeAll()
+        let ok = await store.adoptDevice(macAddress: "aa:bb:cc:dd:ee:ff")
+        XCTAssertTrue(ok, store.writeError ?? "")
+        let post = try! XCTUnwrap(log.calls.first { $0.0 == "POST" })
+        XCTAssertEqual(post.1, "v1/sites/s1/devices")
+        XCTAssertTrue(post.2.contains("aa:bb:cc:dd:ee:ff"), post.2)
+    }
+}

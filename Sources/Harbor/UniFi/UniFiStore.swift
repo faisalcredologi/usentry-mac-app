@@ -9,6 +9,10 @@ import Observation
         case clients = "Clients"
         case networks = "Networks & Wi-Fi"
         case firewall = "Firewall"
+        case acl = "ACL Rules"
+        case dns = "DNS"
+        case traffic = "Traffic Lists"
+        case hotspot = "Hotspot"
         case assistant = "Assistant"
         var id: String { rawValue }
 
@@ -19,6 +23,10 @@ import Observation
             case .clients: return "laptopcomputer"
             case .networks: return "wifi"
             case .firewall: return "shield.lefthalf.filled"
+            case .acl: return "list.bullet.rectangle"
+            case .dns: return "globe.badge.chevron.backward"
+            case .traffic: return "square.stack.3d.down.right"
+            case .hotspot: return "ticket"
             case .assistant: return "sparkles"
             }
         }
@@ -30,6 +38,10 @@ import Observation
             case .clients: return "Connected clients"
             case .networks: return "Networks, VLANs and Wi-Fi"
             case .firewall: return "Policies and zones"
+            case .acl: return "Device access control rules"
+            case .dns: return "Local DNS policies"
+            case .traffic: return "Reusable traffic matching lists"
+            case .hotspot: return "Vouchers and guest devices"
             case .assistant: return "Ask a model, review a change, apply it"
             }
         }
@@ -45,6 +57,17 @@ import Observation
     /// The same policies, sorted by index once per load.
     private(set) var policiesByIndex: [UniFiFirewallPolicy] = []
     private(set) var zones: [UniFiFirewallZone] = []
+    // Sections whose item schema the API docs leave undocumented — stored as loose records.
+    private(set) var aclRules: [UniFiRecord] = []
+    private(set) var dnsPolicies: [UniFiRecord] = []
+    private(set) var trafficLists: [UniFiRecord] = []
+    private(set) var vouchers: [UniFiRecord] = []
+    private(set) var guests: [UniFiRecord] = []
+    private(set) var pendingDevices: [UniFiRecord] = []
+    private(set) var deviceTags: [UniFiRecord] = []
+    private(set) var radiusProfiles: [UniFiRecord] = []
+    private(set) var vpnServers: [UniFiRecord] = []
+    private(set) var vpnTunnels: [UniFiRecord] = []
 
     private(set) var loading = false
     private(set) var error: String?
@@ -148,6 +171,30 @@ import Observation
         }
     }
 
+    /// Restarts an adopted device (POST .../devices/{deviceId}/actions).
+    @discardableResult
+    func restartDevice(_ device: UniFiDevice) async -> Bool {
+        guard let site else { return false }
+        return await write("Restart device") {
+            _ = try await client.perform(
+                "POST", "v1/sites/\(site.id)/devices/\(device.id)/actions",
+                body: try JSONSerialization.data(withJSONObject: ["action": "RESTART"]))
+        }
+    }
+
+    /// Adopts a pending device by MAC address (POST /v1/sites/{siteId}/devices).
+    @discardableResult
+    func adoptDevice(macAddress: String) async -> Bool {
+        guard let site else { return false }
+        return await write("Adopt device") {
+            _ = try await client.perform(
+                "POST", "v1/sites/\(site.id)/devices",
+                body: try JSONSerialization.data(withJSONObject: [
+                    "macAddress": macAddress, "ignoreDeviceLimit": false,
+                ]))
+        }
+    }
+
     private func write(_ name: String, _ body: () async throws -> Void) async -> Bool {
         writing = true
         writeError = nil
@@ -215,6 +262,36 @@ import Observation
         }
         if let value: [UniFiFirewallZone] = await section("Firewall zones", { try await client.getAll("v1/sites/\(siteID)/firewall/zones") }) {
             zones = value
+        }
+        if let value: [UniFiRecord] = await section("ACL rules", { try await client.getAll("v1/sites/\(siteID)/acl-rules") }) {
+            aclRules = value
+        }
+        if let value: [UniFiRecord] = await section("DNS policies", { try await client.getAll("v1/sites/\(siteID)/dns/policies") }) {
+            dnsPolicies = value
+        }
+        if let value: [UniFiRecord] = await section("Traffic lists", { try await client.getAll("v1/sites/\(siteID)/traffic-matching-lists") }) {
+            trafficLists = value
+        }
+        if let value: [UniFiRecord] = await section("Hotspot vouchers", { try await client.getAll("v1/sites/\(siteID)/hotspot/vouchers") }) {
+            vouchers = value
+        }
+        if let value: [UniFiRecord] = await section("Hotspot guests", { try await client.getAll("v1/sites/\(siteID)/hotspot/guests") }) {
+            guests = value
+        }
+        if let value: [UniFiRecord] = await section("Pending devices", { try await client.getAll("v1/pending-devices") }) {
+            pendingDevices = value
+        }
+        if let value: [UniFiRecord] = await section("Device tags", { try await client.getAll("v1/sites/\(siteID)/device-tags") }) {
+            deviceTags = value
+        }
+        if let value: [UniFiRecord] = await section("RADIUS profiles", { try await client.getAll("v1/sites/\(siteID)/radius/profiles") }) {
+            radiusProfiles = value
+        }
+        if let value: [UniFiRecord] = await section("VPN servers", { try await client.getAll("v1/sites/\(siteID)/vpn/servers") }) {
+            vpnServers = value
+        }
+        if let value: [UniFiRecord] = await section("VPN tunnels", { try await client.getAll("v1/sites/\(siteID)/vpn/site-to-site-tunnels") }) {
+            vpnTunnels = value
         }
 
         policiesByIndex = policies.sorted { $0.index < $1.index }
