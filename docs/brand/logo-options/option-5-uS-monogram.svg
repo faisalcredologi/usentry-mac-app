@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#3A3787"/><stop offset="1" stop-color="#16143D"/>
+</linearGradient>
+<linearGradient id="cyan" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#56DFC8"/><stop offset="1" stop-color="#38B9F0"/>
+</linearGradient>
+<clipPath id="icon"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<g clip-path="url(#icon)">
+  <path d="M512 168 C 616 168 716 214 756 244 L 756 500 C 756 656 664 772 512 856 C 360 772 268 656 268 500 L 268 244 C 308 214 408 168 512 168 Z" fill="#FFFFFF" opacity="0.07" transform="translate(512 512) scale(0.92) translate(-512 -512)"/>
+</g>
+<text x="497" y="610" text-anchor="middle"
+  font-family="-apple-system, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif"
+  font-weight="800" font-size="400" letter-spacing="-18" fill="#FFFFFF">uS</text>
+<rect x="283" y="660" width="458" height="24" rx="12" fill="url(#cyan)"/>
+</svg>

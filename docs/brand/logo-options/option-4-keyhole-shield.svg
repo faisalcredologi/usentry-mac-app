@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#EEF3F9"/><stop offset="1" stop-color="#CCD8E8"/>
+</linearGradient>
+<linearGradient id="graphite" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#323B48"/><stop offset="1" stop-color="#151A21"/>
+</linearGradient>
+<mask id="keyhole">
+  <rect x="100" y="100" width="824" height="824" fill="white"/>
+  <circle cx="512" cy="470" r="62" fill="black"/>
+  <path d="M486 505 L478 650 Q512 675 546 650 L538 505 Z" fill="black"/>
+</mask>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<mask id="shieldmask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+  <rect x="0" y="0" width="1024" height="1024" fill="black"/>
+  <path d="M512 168 C 616 168 716 214 756 244 L 756 500 C 756 656 664 772 512 856 C 360 772 268 656 268 500 L 268 244 C 308 214 408 168 512 168 Z" fill="white"/>
+</mask>
+<g mask="url(#keyhole)">
+  <g mask="url(#shieldmask)">
+    <path d="M512 168 C 616 168 716 214 756 244 L 756 500 C 756 656 664 772 512 856 C 360 772 268 656 268 500 L 268 244 C 308 214 408 168 512 168 Z" fill="url(#graphite)"/>
+  </g>
+</g>
+<circle cx="512" cy="334" r="26" fill="#FF7A2F"/>
+</svg>

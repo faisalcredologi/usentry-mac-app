@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#182740"/><stop offset="1" stop-color="#0B1320"/>
+</linearGradient>
+<linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DEE6F0"/>
+</linearGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#F7A233"/><stop offset="1" stop-color="#FFC15A"/>
+</linearGradient>
+<clipPath id="shield"><path d="M512 168 C 616 168 716 214 756 244 L 756 500 C 756 656 664 772 512 856 C 360 772 268 656 268 500 L 268 244 C 308 214 408 168 512 168 Z"/></clipPath>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<path d="M512 168 C 616 168 716 214 756 244 L 756 500 C 756 656 664 772 512 856 C 360 772 268 656 268 500 L 268 244 C 308 214 408 168 512 168 Z" fill="url(#ivory)"/>
+<g clip-path="url(#shield)">
+  <path d="M512 448 L262 392 L262 512 Z" fill="url(#beam)" opacity="0.95"/>
+  <path d="M512 448 L762 392 L762 512 Z" fill="url(#beam)" opacity="0.95"/>
+  <path d="M452 800 L476 470 Q512 428 548 470 L572 800 Z" fill="#101B2E"/>
+  <circle cx="512" cy="448" r="26" fill="#FFD27A"/>
+  <circle cx="512" cy="448" r="26" fill="none" stroke="#101B2E" stroke-width="12"/>
+</g>
+</svg>

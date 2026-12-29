@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#2B3A52"/><stop offset="1" stop-color="#0C1119"/>
+</linearGradient>
+<clipPath id="shield"><path d="M512 168 C 616 168 716 214 756 244 L 756 500 C 756 656 664 772 512 856 C 360 772 268 656 268 500 L 268 244 C 308 214 408 168 512 168 Z"/></clipPath>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<g clip-path="url(#shield)">
+  <rect x="150" y="150" width="351" height="339" rx="28" fill="#F5F7FA"/>
+  <rect x="523" y="150" width="351" height="339" rx="28" fill="#AEB7C6"/>
+  <rect x="150" y="511" width="351" height="400" rx="28" fill="#6C7A8E"/>
+  <rect x="523" y="511" width="351" height="400" rx="28" fill="#FF7A2F"/>
+</g>
+<path d="M512 168 C 616 168 716 214 756 244 L 756 500 C 756 656 664 772 512 856 C 360 772 268 656 268 500 L 268 244 C 308 214 408 168 512 168 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5"/>
+</svg>
