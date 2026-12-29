@@ -3,6 +3,8 @@ import SwiftUI
 @main struct Harbor: App {
     @State private var session = UniFiSession()
 
+    init() { Brand.registerFonts() }
+
     var body: some Scene {
         Window("uSentry", id: "main") {
             UniFiAppView(session: session)

@@ -12,7 +12,9 @@ struct UniFiRootView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
+            HStack(spacing: 12) {
+                AppMark(size: 26)
+                Wordmark(size: 16)
                 Picker("Section", selection: $tab) {
                     ForEach(UniFiStore.Tab.allCases) { Text($0.rawValue).tag($0) }
                 }

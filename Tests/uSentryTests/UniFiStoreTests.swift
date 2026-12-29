@@ -93,4 +93,18 @@ final class UniFiStoreTests: XCTestCase {
         XCTAssertEqual(all.map(\.id), ["d1", "d2", "d3"])
         XCTAssertEqual(calls.offsets, ["0", "2"])
     }
+
+    func testOneBadSectionKeepsTheRest() async {
+        var table = fullTable
+        // A wrong type makes the clients page fail to decode; the other sections must still load.
+        table["v1/sites/s1/clients"] = #"{"data":[{"id":"c1","name":"broken","ipAddress":12}]}"#
+        let store = UniFiStore(client: stub(table))
+        await store.load()
+        XCTAssertEqual(store.site?.name, "Default")
+        XCTAssertEqual(store.devices.count, 2)
+        XCTAssertEqual(store.networks.count, 1)
+        XCTAssertTrue(store.clients.isEmpty)
+        let message = store.error ?? ""
+        XCTAssertTrue(message.contains("Clients"), message)
+    }
 }

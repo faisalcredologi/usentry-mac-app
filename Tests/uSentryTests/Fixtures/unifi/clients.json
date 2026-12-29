@@ -1,8 +1,8 @@
 {
  "offset": 0,
  "limit": 25,
- "count": 25,
- "totalCount": 120,
+ "count": 26,
+ "totalCount": 26,
  "data": [
   {
    "type": "WIRELESS",
@@ -300,6 +300,15 @@
    "ipAddress": "198.51.100.25",
    "macAddress": "02:00:00:00:00:19",
    "uplinkDeviceId": "37c71f8f-55eb-3882-9d35-a649bc45e0e4",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "TELEPORT",
+   "name": "item-teleport",
+   "connectedAt": "2026-12-29T03:04:20Z",
+   "ipAddress": "198.51.100.250",
    "access": {
     "type": "DEFAULT"
    }

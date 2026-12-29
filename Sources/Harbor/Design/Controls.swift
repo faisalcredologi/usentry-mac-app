@@ -32,41 +32,17 @@ struct HarborSwitch: ToggleStyle {
     }
 }
 
-/// Four dashboard tiles that form a shield. Matches the app icon.
+/// The uSentry shield on a navy tile. Matches the app icon.
 struct AppMark: View {
-    private static let gray = Color(red: 0.545, green: 0.545, blue: 0.57)
-    struct Tile: Shape {
-        var right = false
-        var lower = false
-        func path(in rect: CGRect) -> Path {
-            var p = Path()
-            if lower {
-                p.move(to: .init(x: 268, y: 554))
-                p.addLine(to: .init(x: 466, y: 554))
-                p.addLine(to: .init(x: 466, y: 782))
-                p.addCurve(to: .init(x: 268, y: 554), control1: .init(x: 346, y: 726), control2: .init(x: 274, y: 654))
-                p.closeSubpath()
-            } else {
-                p.addRect(.init(x: 268, y: 240, width: 198, height: 222))
-            }
-            if right { p = p.applying(.init(a: -1, b: 0, c: 0, d: 1, tx: 1024, ty: 0)) }
-            return p.applying(.init(scaleX: rect.width / 1024, y: rect.height / 1024))
-        }
-    }
-    /// The stroke rounds the corners, as in the icon.
-    private func tile(_ shape: Tile, _ color: Color) -> some View {
-        shape.fill(color).stroke(color, style: .init(lineWidth: 34.0 * 56 / 1024, lineJoin: .round))
-    }
+    var size: CGFloat = 34
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(
-                LinearGradient(colors: [Color(white: 0.17), Color(white: 0.045)], startPoint: .top, endPoint: .bottom))
-            tile(Tile(), Color(white: 0.957))
-            tile(Tile(right: true), Self.gray)
-            tile(Tile(lower: true), Self.gray)
-            tile(Tile(right: true, lower: true), Color(red: 1, green: 0.48, blue: 0.185))
-            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.09), lineWidth: 0.5)
-        }.frame(width: 34, height: 34).accessibilityHidden(true)
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(
+                LinearGradient(colors: [Brand.slate, Brand.navy], startPoint: .top, endPoint: .bottom))
+            SentryMark().padding(size * 0.15)
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .strokeBorder(Brand.teal.opacity(0.22), lineWidth: 0.5)
+        }.frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 

@@ -40,11 +40,16 @@ final class UniFiModelsTests: XCTestCase {
 
     func testClients() throws {
         let page = try JSONDecoder().decode(UniFiPage<UniFiClientInfo>.self, from: fixture("clients"))
-        XCTAssertEqual(page.count, 25)
-        XCTAssertEqual(page.data.count, 25)
+        XCTAssertEqual(page.count, 26)
+        XCTAssertEqual(page.data.count, 26)
         XCTAssertNotNil(page.data.first?.ipAddress)
         XCTAssertNotNil(page.data.first?.macAddress)
         XCTAssertNotNil(page.data.first?.type)
+        // A Teleport VPN peer comes without an id; it still decodes and derives a stable key.
+        let teleport = try XCTUnwrap(page.data.last)
+        XCTAssertNil(teleport.clientID)
+        XCTAssertEqual(teleport.type, "TELEPORT")
+        XCTAssertFalse(teleport.id.isEmpty)
     }
 
     func testNetworks() throws {

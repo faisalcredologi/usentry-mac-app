@@ -76,7 +76,7 @@ extension Font {
     /// so they are comfortable to read and follow the person's text size setting.
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
         #if os(macOS)
-            return .system(size: size, weight: weight, design: design)
+            return design == .default ? Brand.text(size, weight) : .system(size: size, weight: weight, design: design)
         #else
             let style: Font.TextStyle =
                 switch size {

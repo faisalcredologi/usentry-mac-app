@@ -52,13 +52,20 @@ struct UniFiDevice: Decodable, Identifiable, Equatable {
 }
 
 struct UniFiClientInfo: Decodable, Identifiable, Equatable {
-    let id: String
+    /// The API omits `id` for some clients (Teleport VPN peers), so it is optional and a stable key is derived.
+    let clientID: String?
     let name: String?
     let type: String?
     let connectedAt: String?
     let ipAddress: String?
     let macAddress: String?
     let uplinkDeviceId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case clientID = "id", name, type, connectedAt, ipAddress, macAddress, uplinkDeviceId
+    }
+
+    var id: String { clientID ?? [type, name, ipAddress, macAddress].compactMap { $0 }.joined(separator: "|") }
 }
 
 struct UniFiNetwork: Decodable, Identifiable, Equatable {

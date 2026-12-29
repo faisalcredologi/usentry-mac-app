@@ -4,9 +4,10 @@ import SwiftUI
 /// just enough to stay readable: on light pages, on dark pages, and under white text.
 struct Accent: Equatable {
     static let key = "harborAccent"
-    static let standard = "A8A8AE"
+    static let standard = "00E5B5"
     static let presets: [(name: String, hex: String)] = [
-        ("Silver", standard), ("Teal", "56DFC8"), ("Blue", "4DA3FF"), ("Indigo", "8B8CFF"), ("Purple", "C084FC"),
+        ("Aqua", standard), ("Coral", "FF6B35"), ("Signal", "00B4D8"), ("Silver", "A8A8AE"),
+        ("Blue", "4DA3FF"), ("Indigo", "8B8CFF"), ("Purple", "C084FC"),
         ("Pink", "FF7AB6"), ("Red", "FF6B6B"), ("Orange", "FF9F43"), ("Green", "5BD68A"),
     ]
     struct RGB: Equatable {
@@ -74,10 +75,10 @@ struct Accent: Equatable {
         private let light: Accent.RGB
         private let washes: [Int: Color]
         init(hex: String, oled: Bool) {
-            page = .dual(0xF3F6FA, oled ? 0x000000 : 0x0A0A0B)
-            tile = .dual(0xFFFFFF, oled ? 0x000000 : 0x1A1A1C)
-            soft = .dual(0xE9EEF4, oled ? 0x19191B : 0x29292C)
-            hair = .dual(0xD5DCE5, oled ? 0x232326 : 0x3D3D41)
+            page = .dual(0xF3F6FA, oled ? 0x000000 : 0x0A1128)
+            tile = .dual(0xFFFFFF, oled ? 0x000000 : 0x1B263B)
+            soft = .dual(0xE9EEF4, oled ? 0x19191B : 0x27344D)
+            hair = .dual(0xD5DCE5, oled ? 0x232326 : 0x35455F)
             let a = Accent(hex: hex)
             light = a.light
             accent = .adaptive(a.light.tone(), a.dark.tone())

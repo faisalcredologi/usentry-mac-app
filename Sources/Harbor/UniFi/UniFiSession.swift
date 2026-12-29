@@ -78,7 +78,15 @@ struct UniFiAppView: View {
     private var connectScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("uSentry").titleFont(28)
+                HStack(spacing: 14) {
+                    AppMark(size: 58)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Wordmark(size: 30)
+                        Text("AI-Powered Network Guardian & Command for UniFi Systems")
+                            .font(.ui(10.5, .semibold)).tracking(0.7).textCase(.uppercase)
+                            .foregroundStyle(Color.dim).lineLimit(2)
+                    }
+                }
                 Text("A read-only view of your UniFi Network.").smallText()
                 UniFiConnectionView(model: connection, onSubmit: { Task { await session.connect(using: connection) } })
                 HStack(spacing: 12) {
@@ -102,5 +110,6 @@ struct UniFiAppView: View {
             .frame(maxWidth: 620, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .background { Ambient(tone: Brand.teal, strength: 1.3).ignoresSafeArea() }
     }
 }

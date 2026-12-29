@@ -4,7 +4,7 @@ import SwiftUI
 enum Theme: String, CaseIterable {
     case system = "System", light = "Light", dark = "Dark", oled = "OLED"
     static let key = "harborStyle"
-    static let standard = Theme.oled.rawValue
+    static let standard = Theme.dark.rawValue
     static func scheme(_ stored: String) -> ColorScheme? {
         switch Theme(rawValue: stored) {
         case .light: .light
@@ -31,9 +31,9 @@ extension Color {
         return adaptive(shade(light), shade(dark))
     }
     static let iris = dual(0x6256CC, 0xA99AFF)
-    static let ice = dual(0x1B66C6, 0x73B6FF)
+    static let ice = dual(0x0E7490, 0x00B4D8)
     static let lime = dual(0x168253, 0x62DCA7)
-    static let coral = dual(0xC73F50, 0xFF8587)
+    static let coral = dual(0xC2410C, 0xFF6B35)
     static let amber = dual(0xA25B07, 0xFFBE64)
     static var page: Color { Look.shared.colors.page }
     static var tile: Color { Look.shared.colors.tile }
@@ -41,7 +41,7 @@ extension Color {
     static var hair: Color { Look.shared.colors.hair }
     static let dim = dual(0x606B7C, 0xA3A3A8)
     #if os(macOS)
-        static let ink = dual(0x182235, 0xF5F5F7)
+        static let ink = dual(0x182235, 0xF8FAFC)
     #else
         /// The system's own text color, so page titles, rows and cards all match.
         static let ink = Color(uiColor: .label)
@@ -107,7 +107,7 @@ struct PanelSurface: ViewModifier {
         content.padding(inset == 0 ? 0 : Touch.size(inset, Touch.inset))
             // The shadow belongs to the shape alone. On the whole card it would be drawn again for every changed number.
             .background {
-                shape.fill(oled ? OLED.card : dark ? Color.white.opacity(0.055) : Color.white.opacity(0.78))
+                shape.fill(oled ? OLED.card : dark ? Brand.slate.opacity(0.6) : Color.white.opacity(0.78))
                     .shadow(color: .black.opacity(dark ? 0 : 0.05), radius: dark ? 0 : 12, y: dark ? 0 : 5)
             }
             .overlay(
@@ -215,9 +215,9 @@ struct Ambient: View {
                 let w = area.size.width
                 let h = area.size.height
                 ZStack {
-                    glow((dark ? .white : tone).opacity(level), w * 0.62).position(x: w * 0.12, y: 0)
-                    glow((dark ? .white : Color.iris).opacity(level * 0.85), w * 0.55).position(x: w * 0.95, y: h * 0.12)
-                    glow((dark ? .white : Color.ice).opacity(level * (dark ? 0.4 : 0.7)), w * 0.6).position(x: w * 0.6, y: h * 1.05)
+                    glow((dark ? Brand.teal : tone).opacity(level), w * 0.62).position(x: w * 0.12, y: 0)
+                    glow((dark ? Brand.blue : Color.iris).opacity(level * 0.85), w * 0.55).position(x: w * 0.95, y: h * 0.12)
+                    glow((dark ? Color.white : Color.ice).opacity(level * (dark ? 0.4 : 0.7)), w * 0.6).position(x: w * 0.6, y: h * 1.05)
                 }
             } }
         }.accessibilityHidden(true)
@@ -248,12 +248,18 @@ struct Primary: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let _ = accentHex
         let oled = style == Theme.oled.rawValue && scheme == .dark
-        let fill = danger ? Color(red: 0.78, green: 0.19, blue: 0.28) : oled ? Color.accentButton : Color.accentFill
+        // The brand button is aqua teal with navy text; any other accent keeps the system look.
+        let branded = !danger && accentHex.caseInsensitiveCompare(Brand.accentHex) == .orderedSame
+        let fill =
+            danger ? Color(red: 0.78, green: 0.19, blue: 0.28)
+            : branded ? Brand.teal : oled ? Color.accentButton : Color.accentFill
         let size: ControlSize = Touch.on && !tall ? .regular : .large
         if oled {
-            Button(configuration).buttonStyle(OLEDButton(fill: fill, text: .white)).controlSize(size).fontWeight(.semibold)
+            Button(configuration).buttonStyle(OLEDButton(fill: fill, text: branded ? Brand.navy : .white))
+                .controlSize(size).fontWeight(.semibold)
         } else {
-            Button(configuration).lineLimit(1).buttonStyle(.glassProminent).controlSize(size).fontWeight(.semibold).tint(fill)
+            Button(configuration).lineLimit(1).buttonStyle(.glassProminent).controlSize(size).fontWeight(.semibold)
+                .tint(fill).foregroundStyle(branded ? Brand.navy : .white)
         }
     }
 }
