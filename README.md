@@ -32,11 +32,15 @@ Read-only: uSentry sends GET requests only.
 3. Press **Test connection** — uSentry calls `v1/sites` and shows the site name.
 4. Press **Connect** — the profile is saved in the Keychain (`local.usentry.unifi`) and never leaves this Mac.
 
+UniFi consoles use a self-signed certificate. uSentry pins the console's certificate on the first connection
+(trust on first use, stored in the Keychain) and refuses the connection if that certificate ever changes.
+**Disconnect** forgets both the profile and the pin.
+
 ## Build
 
 ```sh
 swift build -c release      # build the executable
-swift test                  # 23 tests
+swift test                  # 29 tests, plus an optional live check (USENTRY_LIVE_ADDRESS / USENTRY_LIVE_KEY)
 ./build.sh                  # uSentry.app (ad-hoc signed)
 hdiutil create -volname uSentry -srcfolder uSentry.app -ov -format UDZO dist/uSentry-0.1.0.dmg
 ```

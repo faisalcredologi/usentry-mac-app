@@ -57,11 +57,13 @@ struct UniFiProfile: Codable, Equatable, Identifiable {
 
     static func keep(_ list: [UniFiProfile]) throws {
         guard !list.isEmpty else { return try forget() }
-        let changes: [String: Any] = [kSecValueData as String: try JSONEncoder().encode(Stored(list))]
+        let changes: [String: Any] = [
+            kSecValueData as String: try JSONEncoder().encode(Stored(list)),
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        ]
         var result = SecItemUpdate(Self.query as CFDictionary, changes as CFDictionary)
         if result == errSecItemNotFound {
             var q = Self.query.merging(changes) { _, new in new }
-            q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             result = SecItemAdd(q as CFDictionary, nil)
         }
         guard result == errSecSuccess else {

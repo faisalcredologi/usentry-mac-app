@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import Harbor
+@testable import uSentry
 
 @MainActor
 final class UniFiConnectionTests: XCTestCase {

@@ -48,7 +48,7 @@ extension UniFiClient {
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.timeoutIntervalForRequest = 10
         config.timeoutIntervalForResource = 18
-        let session = URLSession(configuration: config)
+        let session = URLSession(configuration: config, delegate: UniFiTrustDelegate(), delegateQueue: nil)
         self.init(base: base, key: key) { request in
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else {
@@ -84,10 +84,11 @@ extension UniFiClient {
 }
 
 extension UniFiClient {
-    /// Follows `offset`/`limit` (max 200) until `totalCount` is reached.
+    /// Follows `offset`/`limit` (max 200) until `totalCount` is reached, with a page cap as a safety net.
     func getAll<T: Decodable>(_ path: String) async throws -> [T] {
         var items: [T] = []
         var offset = 0
+        var pages = 0
         while true {
             let data = try await get(
                 path,
@@ -97,8 +98,12 @@ extension UniFiClient {
                 ])
             let page = try JSONDecoder().decode(UniFiPage<T>.self, from: data)
             items.append(contentsOf: page.data)
+            let before = offset
             offset += page.data.count
-            if page.data.isEmpty || offset >= (page.totalCount ?? items.count) { break }
+            pages += 1
+            if page.data.isEmpty || offset <= before || offset >= (page.totalCount ?? items.count) || pages >= 200 {
+                break
+            }
         }
         return items
     }

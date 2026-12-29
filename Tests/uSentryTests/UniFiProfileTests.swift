@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import Harbor
+@testable import uSentry
 
 final class UniFiProfileTests: XCTestCase {
     func testStoredRoundTrip() throws {

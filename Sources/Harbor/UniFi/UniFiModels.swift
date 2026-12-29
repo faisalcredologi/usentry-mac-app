@@ -7,6 +7,25 @@ struct UniFiPage<T: Decodable>: Decodable {
     let count: Int?
     let totalCount: Int?
     let data: [T]
+
+    init(offset: Int? = nil, limit: Int? = nil, count: Int? = nil, totalCount: Int? = nil, data: [T] = []) {
+        self.offset = offset
+        self.limit = limit
+        self.count = count
+        self.totalCount = totalCount
+        self.data = data
+    }
+
+    private enum Keys: String, CodingKey { case offset, limit, count, totalCount, data }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        offset = try c.decodeIfPresent(Int.self, forKey: .offset)
+        limit = try c.decodeIfPresent(Int.self, forKey: .limit)
+        count = try c.decodeIfPresent(Int.self, forKey: .count)
+        totalCount = try c.decodeIfPresent(Int.self, forKey: .totalCount)
+        data = try c.decodeIfPresent([T].self, forKey: .data) ?? []
+    }
 }
 
 struct UniFiSite: Decodable, Identifiable, Equatable {

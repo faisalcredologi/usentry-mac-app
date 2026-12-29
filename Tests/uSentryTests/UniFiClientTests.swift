@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import Harbor
+@testable import uSentry
 
 private final class Seen: @unchecked Sendable {
     var request: URLRequest?

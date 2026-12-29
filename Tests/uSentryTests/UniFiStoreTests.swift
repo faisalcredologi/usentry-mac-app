@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import Harbor
+@testable import uSentry
 
 private let base = URL(string: "https://192.168.1.1/proxy/network/integration")!
 

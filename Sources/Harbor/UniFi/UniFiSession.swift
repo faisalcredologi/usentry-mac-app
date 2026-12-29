@@ -11,10 +11,16 @@ import SwiftUI
     init() { restore() }
 
     private func restore() {
-        guard let profile = try? UniFiProfile.read(), !profile.key.isEmpty,
-            let client = try? UniFiClient(address: profile.address, key: profile.key)
-        else { return }
-        store = UniFiStore(client: client)
+        do {
+            guard let open = try UniFiProfile.read(), !open.key.isEmpty else { return }
+            do {
+                store = UniFiStore(client: try UniFiClient(address: open.address, key: open.key))
+            } catch {
+                self.error = error.localizedDescription
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     /// Tests the typed connection, saves it to the Keychain on success and opens the store.
@@ -36,6 +42,7 @@ import SwiftUI
     }
 
     func disconnect() {
+        if let host = store?.client.base.host() { UniFiTrust.forget(host: host) }
         try? UniFiProfile.forget()
         store = nil
     }

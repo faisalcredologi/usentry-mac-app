@@ -5,7 +5,7 @@ swift build -c release
 bundle=uSentry.app
 app=$bundle/Contents
 mkdir -p "$app/MacOS" "$app/Resources"
-cp .build/release/Harbor "$app/MacOS/uSentry.new"
+cp .build/release/uSentry "$app/MacOS/uSentry.new"
 mv "$app/MacOS/uSentry.new" "$app/MacOS/uSentry"
 cp Info.plist "$app/"
 if [[ -f uSentry.icns ]]; then cp uSentry.icns "$app/Resources/"; fi

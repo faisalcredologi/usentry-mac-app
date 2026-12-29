@@ -25,7 +25,7 @@ import Observation
     private(set) var error: String?
     private(set) var refreshed: Date?
 
-    private let client: UniFiClient
+    let client: UniFiClient
 
     init(client: UniFiClient) { self.client = client }
 
@@ -36,6 +36,10 @@ import Observation
     func load() async {
         loading = true
         error = nil
+        defer {
+            loading = false
+            refreshed = Date()
+        }
         do {
             let sites: [UniFiSite] = try await client.getAll("v1/sites")
             guard let found = sites.first else {
@@ -53,7 +57,5 @@ import Observation
         } catch {
             self.error = error.localizedDescription
         }
-        loading = false
-        refreshed = Date()
     }
 }

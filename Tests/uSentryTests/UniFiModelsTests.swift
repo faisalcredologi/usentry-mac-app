@@ -1,12 +1,12 @@
 import XCTest
 
-@testable import Harbor
+@testable import uSentry
 
 final class UniFiModelsTests: XCTestCase {
     private func fixture(_ name: String) throws -> Data {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/unifi/\(name).json")
+        let url = try XCTUnwrap(
+            Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures/unifi"),
+            "Missing fixture \(name).json")
         return try Data(contentsOf: url)
     }
 
