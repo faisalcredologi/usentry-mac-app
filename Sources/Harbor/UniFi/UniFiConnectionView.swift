@@ -2,14 +2,7 @@ import SwiftUI
 
 /// UniFi console connection screen: address + API key + "Test connection".
 struct UniFiConnectionView: View {
-    var model: UniFiConnectionModel
-
-    private var addressText: Binding<String> {
-        Binding(get: { model.address }, set: { model.address = $0 })
-    }
-    private var keyText: Binding<String> {
-        Binding(get: { model.key }, set: { model.key = $0 })
-    }
+    @Bindable var model: UniFiConnectionModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -19,11 +12,11 @@ struct UniFiConnectionView: View {
             Grid(alignment: .leading, verticalSpacing: 11) {
                 GridRow {
                     Text("Address").fontWeight(.medium)
-                    TextField("https://192.168.1.1", text: addressText).inputStyle()
+                    TextField("https://192.168.1.1", text: $model.address).inputStyle()
                 }
                 GridRow {
                     Text("API key").fontWeight(.medium)
-                    SecureField("X-API-Key", text: keyText).inputStyle()
+                    SecureField("X-API-Key", text: $model.key).inputStyle()
                 }
             }
             HStack(spacing: 12) {

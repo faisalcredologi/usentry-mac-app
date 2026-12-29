@@ -27,6 +27,14 @@ import Observation
 
     var profile: UniFiProfile { UniFiProfile(address: address, key: key) }
 
+    /// The host of the typed address, when a certificate is pinned for it.
+    var pinnedHost: String? {
+        guard let host = try? UniFiClient.integrationBase(address).host(),
+            UniFiTrust.stored(host: host) != nil
+        else { return nil }
+        return host
+    }
+
     var isConnected: Bool {
         if case .connected = status { return true }
         return false

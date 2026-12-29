@@ -28,7 +28,8 @@ final class UniFiStoreTests: XCTestCase {
         "v1/sites/s1/networks": page(#"{"id":"n1","name":"LAN","vlanId":1,"default":true}"#, count: 1),
         "v1/sites/s1/wifi/broadcasts": page(#"{"id":"b1","name":"SSID","enabled":true}"#, count: 1),
         "v1/sites/s1/firewall/policies": page(
-            #"{"id":"p1","name":"Allow","index":1,"enabled":true,"action":{"type":"ALLOW"}}"#, count: 1),
+            #"{"id":"p1","name":"Allow","index":2,"enabled":true,"action":{"type":"ALLOW"}},{"id":"p2","name":"Block","index":1,"enabled":false,"action":{"type":"BLOCK"}}"#,
+            count: 2),
         "v1/sites/s1/firewall/zones": page(#"{"id":"z1","name":"Internal","networkIds":["n1"]}"#, count: 1),
     ]
 
@@ -44,8 +45,9 @@ final class UniFiStoreTests: XCTestCase {
         XCTAssertEqual(store.clients.count, 1)
         XCTAssertEqual(store.networks.count, 1)
         XCTAssertEqual(store.wifi.count, 1)
-        XCTAssertEqual(store.policies.count, 1)
+        XCTAssertEqual(store.policies.count, 2)
         XCTAssertEqual(store.enabledPolicies, 1)
+        XCTAssertEqual(store.policiesByIndex.map(\.id), ["p2", "p1"])
         XCTAssertEqual(store.zones.count, 1)
         XCTAssertNotNil(store.refreshed)
     }

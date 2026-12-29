@@ -46,6 +46,12 @@ import SwiftUI
         try? UniFiProfile.forget()
         store = nil
     }
+
+    /// Forgets the pinned certificate for a console address, e.g. after the console's certificate changed.
+    func forgetCertificate(for address: String) {
+        if let host = try? UniFiClient.integrationBase(address).host() { UniFiTrust.forget(host: host) }
+        error = nil
+    }
 }
 
 /// First screen: the connection form until a console is saved, then the read-only UniFi screens.
@@ -83,6 +89,13 @@ struct UniFiAppView: View {
                     if let error = session.error {
                         Text(error).smallText().foregroundStyle(Color.coral)
                     }
+                }
+                if connection.pinnedHost != nil {
+                    Button("Forget trusted certificate") {
+                        session.forgetCertificate(for: connection.address)
+                    }
+                    .buttonStyle(Quiet())
+                    .help("Use this after the console's certificate changed")
                 }
             }
             .padding(28)

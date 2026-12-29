@@ -63,6 +63,16 @@ enum UniFiTrust {
 
 /// Accepts the system-trusted chain, or the console's pinned self-signed certificate.
 final class UniFiTrustDelegate: NSObject, URLSessionDelegate {
+    private let lock = NSLock()
+    private var refusedHost: String?
+
+    /// True once a certificate was refused, so the client can explain the failure.
+    var refused: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return refusedHost != nil
+    }
+
     func urlSession(
         _ session: URLSession,
         didReceive challenge: URLAuthenticationChallenge,
@@ -87,6 +97,9 @@ final class UniFiTrustDelegate: NSObject, URLSessionDelegate {
             UniFiTrust.pin(digest, host: host)
             completionHandler(.useCredential, URLCredential(trust: trust))
         case .refuse:
+            lock.lock()
+            refusedHost = host
+            lock.unlock()
             completionHandler(.cancelAuthenticationChallenge, nil)
         }
     }

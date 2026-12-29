@@ -45,6 +45,10 @@ swift test                  # 29 tests, plus an optional live check (USENTRY_LIV
 hdiutil create -volname uSentry -srcfolder uSentry.app -ov -format UDZO dist/uSentry-0.1.0.dmg
 ```
 
+The local build is ad-hoc signed: on another Mac, macOS asks once on first launch — right-click the app and
+choose **Open** (or run `xattr -dr com.apple.quarantine uSentry.app`). Developer ID signing and notarization
+are planned once an Apple Developer account is available.
+
 The app talks to the console at `https://<console>/proxy/network/integration`, sends `X-API-Key`, and follows
 `offset`/`limit` pagination (200 per page).
 

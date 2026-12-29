@@ -154,7 +154,7 @@ struct UniFiFirewallScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Policies").titleFont(15)
-            ForEach(store.policies.sorted { $0.index < $1.index }) { policy in
+            ForEach(store.policiesByIndex) { policy in
                 UniFiRow(
                     title: "\(policy.index). \(policy.name)",
                     subtitle: policy.action.type ?? "—",

@@ -80,7 +80,13 @@ Checked every finding against the code and the live console before acting.
 - "README says 23 tests but there are more" — false at review time (23); now 29 + optional live check, README updated.
 - "Connect has a race between test and save" — not a race: the profile is saved only after a successful test; the second call is a Keychain write, not a network call.
 
-**Left as is (by design or deferred):**
+**Finished in the follow-up commit:**
 
-- Ad-hoc signing: v0.1 is a local build; Developer ID + notarization is deferred until an Apple Developer account exists (plan decision). README says so.
-- `@Bindable` instead of manual bindings, optional `index`/`enabled` on firewall policies, cached counts, pre-sorted policies: style/micro-optimisations, no behaviour change.
+- `@Bindable` bindings in `UniFiConnectionView`; cached `onlineDevices` / `enabledPolicies` and pre-sorted `policiesByIndex` in the store.
+- A clear message when the pinned certificate is refused, plus a **Forget trusted certificate** button on the connection screen.
+- README: Gatekeeper note for the ad-hoc build (right-click → Open, or `xattr -dr com.apple.quarantine`).
+
+**Left as is (by design):**
+
+- Ad-hoc signing: v0.1 is a local build; Developer ID + notarization is deferred until an Apple Developer account exists (plan decision). README documents the one-time right-click → Open.
+- Optional `index` / `enabled` on firewall policies: not changed — the 11.1.65 schema marks `enabled`, `name` and `action` required, so the strict model matches the contract.

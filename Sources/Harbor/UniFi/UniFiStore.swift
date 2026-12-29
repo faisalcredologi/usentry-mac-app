@@ -19,18 +19,19 @@ import Observation
     private(set) var networks: [UniFiNetwork] = []
     private(set) var wifi: [UniFiWiFiBroadcast] = []
     private(set) var policies: [UniFiFirewallPolicy] = []
+    /// The same policies, sorted by index once per load.
+    private(set) var policiesByIndex: [UniFiFirewallPolicy] = []
     private(set) var zones: [UniFiFirewallZone] = []
 
     private(set) var loading = false
     private(set) var error: String?
     private(set) var refreshed: Date?
+    private(set) var onlineDevices = 0
+    private(set) var enabledPolicies = 0
 
     let client: UniFiClient
 
     init(client: UniFiClient) { self.client = client }
-
-    var onlineDevices: Int { devices.filter { $0.state == "ONLINE" }.count }
-    var enabledPolicies: Int { policies.filter { $0.enabled }.count }
 
     /// Loads the site and every read-only collection. Keeps the last good snapshot on error.
     func load() async {
@@ -54,6 +55,9 @@ import Observation
             wifi = try await client.getAll("v1/sites/\(s)/wifi/broadcasts")
             policies = try await client.getAll("v1/sites/\(s)/firewall/policies")
             zones = try await client.getAll("v1/sites/\(s)/firewall/zones")
+            policiesByIndex = policies.sorted { $0.index < $1.index }
+            onlineDevices = devices.filter { $0.state == "ONLINE" }.count
+            enabledPolicies = policies.filter(\.enabled).count
         } catch {
             self.error = error.localizedDescription
         }

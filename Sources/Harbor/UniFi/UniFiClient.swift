@@ -48,15 +48,26 @@ extension UniFiClient {
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.timeoutIntervalForRequest = 10
         config.timeoutIntervalForResource = 18
-        let session = URLSession(configuration: config, delegate: UniFiTrustDelegate(), delegateQueue: nil)
+        let delegate = UniFiTrustDelegate()
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         self.init(base: base, key: key) { request in
-            let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else {
-                throw UniFiError(message: "The console returned an unexpected response.")
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse else {
+                    throw UniFiError(message: "The console returned an unexpected response.")
+                }
+                return (data, http)
+            } catch {
+                if delegate.refused { throw UniFiError(message: Self.certificateMessage) }
+                throw error
             }
-            return (data, http)
         }
     }
+
+    /// Shown when the console's certificate is not the one trusted earlier.
+    static let certificateMessage =
+        "The console's certificate is not the one trusted earlier, or it could not be verified. "
+        + "Forget the trusted certificate, then connect again."
 
     /// Validates `https://host[:port]` (no path, no credentials) and appends the integration path.
     static func integrationBase(_ address: String) throws -> URL {
