@@ -22,16 +22,36 @@ UniFi is a trademark of Ubiquiti Inc.
 
 ## Model settings
 
-**Assistant → Model settings…**:
+**Assistant → Model settings…** — pick a provider card, then an endpoint/model:
 
-| field | default | notes |
-|---|---|---|
-| Endpoint | `http://127.0.0.1:11434` | any OpenAI-compatible base (`…/v1` is added if missing) |
-| Model | `qwen3:4b` | e.g. `qwen3:4b` local, or `deepseek-v4-pro:cloud` on the same Ollama |
-| API key | *(empty)* | cloud endpoints only; stored in the Keychain (`local.usentry.unifi.ai`) |
+| provider | default endpoint | default model | auth |
+|---|---|---|---|
+| **Ollama** (this Mac) | `http://127.0.0.1:11434` | `qwen3:4b` | none |
+| **Prime M5** (local network, tensorfold qwen4-35b) | `http://127.0.0.1:18092/v1` | `qwen4-35b-mlx4` | none |
+| **Ollama Cloud** | `https://ollama.com/v1/chat/completions` | `gpt-oss:120b-cloud` | API key |
+| **Gemini** | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | `gemini-2.5-flash` | API key **or OAuth** |
+| **ChatGPT** | `https://api.openai.com/v1/chat/completions` | `gpt-4.1-mini` | API key **or OAuth** |
+| **Claude** | `https://api.anthropic.com/v1/chat/completions` | `claude-sonnet-5-6` | API key **or OAuth** |
+
+The Prime M5 entry assumes the tensorfold tunnel is up (`ssh -N -L 18092:127.0.0.1:8080 prime`).
+
+### OAuth
+
+Gemini, ChatGPT and Claude can sign in with the subscription instead of an API key:
+**Sign-in → OAuth → Sign in with …** opens the provider's consent page in the browser and catches the
+redirect on `http://localhost:<port>/…` (PKCE, S256). The token (and refresh token) is stored in the Keychain
+(`local.usentry.unifi.ai`, account `oauth.<provider>`); a 401 triggers one refresh and a retry.
+
+**Use existing … sign-in** imports the tokens of the CLI already signed in on this Mac:
+Codex CLI (`~/.codex/auth.json`), Claude Code (login Keychain `Claude Code-credentials`), Gemini CLI
+(`~/.gemini/oauth_creds.json`).
+
+OAuth calls use what each subscription exposes: ChatGPT → `chatgpt.com/backend-api/codex/responses`
+(streamed), Claude → `api.anthropic.com/v1/messages` (`anthropic-beta: oauth-2025-04-20`),
+Gemini → `generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`.
 
 The context sent to the model is: site name, zones, networks, Wi-Fi names, the first 10 devices, 15 client
-names and the first 25 firewall policy rows. Your API key never goes to the model.
+names and the first 25 firewall policy rows. Your API key and OAuth tokens never go to the model.
 
 ## What can be changed
 
@@ -64,7 +84,7 @@ UniFi consoles use a self-signed certificate. uSentry pins the console's certifi
 
 ```sh
 swift build -c release      # build the executable
-swift test                  # 48 tests, plus optional live checks
+swift test                  # 67 tests, plus optional live checks
 ./build.sh                  # uSentry.app (ad-hoc signed)
 hdiutil create -volname uSentry -srcfolder uSentry.app -ov -format UDZO dist/uSentry-0.1.0.dmg
 ```
@@ -74,6 +94,7 @@ Optional live checks (skipped unless set):
 ```sh
 USENTRY_LIVE_ADDRESS=https://192.168.1.1 USENTRY_LIVE_KEY=<api key> swift test --filter UniFiLiveTests
 USENTRY_LIVE_AI_MODEL=qwen3:4b … # also runs the assistant against a local Ollama model
+USENTRY_LIVE_OAUTH=1 USENTRY_LIVE_PRIME=1 … # OAuth adapters + Prime M5 model
 ```
 
 The local build is ad-hoc signed: on another Mac, macOS asks once on first launch — right-click the app and

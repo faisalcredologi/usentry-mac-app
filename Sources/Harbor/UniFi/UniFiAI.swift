@@ -4,9 +4,11 @@ import Security
 
 // MARK: - Providers
 
-/// The AI you already use: a local model on this Mac or a cloud subscription.
+/// The AI you already use: local models on this network, or a cloud subscription / API key.
 enum AIProvider: String, Codable, CaseIterable, Identifiable {
     case local
+    case prime
+    case ollamaCloud
     case gemini
     case chatgpt
     case claude
@@ -15,7 +17,9 @@ enum AIProvider: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .local: return "Local model"
+        case .local: return "Ollama"
+        case .prime: return "Prime M5"
+        case .ollamaCloud: return "Ollama Cloud"
         case .gemini: return "Gemini"
         case .chatgpt: return "ChatGPT"
         case .claude: return "Claude"
@@ -24,26 +28,32 @@ enum AIProvider: String, Codable, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .local: return "On your own computer"
-        case .gemini: return "Your Google subscription"
-        case .chatgpt: return "Your ChatGPT subscription"
-        case .claude: return "Your Claude subscription"
+        case .local: return "This Mac · qwen3:4b"
+        case .prime: return "Local network · qwen4-35b"
+        case .ollamaCloud: return "ollama.com API key"
+        case .gemini: return "Google subscription or API key"
+        case .chatgpt: return "ChatGPT subscription or API key"
+        case .claude: return "Claude subscription or API key"
         }
     }
 
     var symbol: String {
         switch self {
         case .local: return "desktopcomputer"
+        case .prime: return "server.rack"
+        case .ollamaCloud: return "cloud"
         case .gemini: return "sparkle"
         case .chatgpt: return "bubble.left.and.bubble.right"
         case .claude: return "text.bubble"
         }
     }
 
-    /// OpenAI-compatible chat-completions endpoint for this provider.
+    /// OpenAI-compatible chat-completions endpoint for this provider (API-key mode).
     var endpoint: String {
         switch self {
         case .local: return "http://127.0.0.1:11434"
+        case .prime: return "http://127.0.0.1:18092/v1"
+        case .ollamaCloud: return "https://ollama.com/v1/chat/completions"
         case .gemini: return "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
         case .chatgpt: return "https://api.openai.com/v1/chat/completions"
         case .claude: return "https://api.anthropic.com/v1/chat/completions"
@@ -53,22 +63,30 @@ enum AIProvider: String, Codable, CaseIterable, Identifiable {
     var defaultModel: String {
         switch self {
         case .local: return "qwen3:4b"
+        case .prime: return "qwen4-35b-mlx4"
+        case .ollamaCloud: return "gpt-oss:120b-cloud"
         case .gemini: return "gemini-2.5-flash"
         case .chatgpt: return "gpt-4.1-mini"
-        case .claude: return "claude-sonnet-4-5"
+        case .claude: return "claude-sonnet-5-6"
         }
     }
 
-    var needsKey: Bool { self != .local }
+    var needsKey: Bool { self == .ollamaCloud || self == .gemini || self == .chatgpt || self == .claude }
+    var supportsOAuth: Bool { oauthSpec != nil }
+    var isLocal: Bool { self == .local || self == .prime }
+
+    static let localGroup: [AIProvider] = [.local, .prime]
+    static let cloudGroup: [AIProvider] = [.ollamaCloud, .gemini, .chatgpt, .claude]
 }
 
-// MARK: - Settings
+enum AIAuthMode: String, Codable { case apiKey, oauth }
 
 /// Which provider is selected and its endpoint/model. The API key lives in the Keychain per provider.
 struct AISettings: Codable, Equatable {
     var provider: AIProvider = .local
     var endpoint = AIProvider.local.endpoint
     var model = AIProvider.local.defaultModel
+    var authMode: AIAuthMode = .apiKey
 
     static let defaultsKey = "usentryAISettings"
 
@@ -93,7 +111,7 @@ struct AISettings: Codable, Equatable {
         return URL(string: text + "/v1/chat/completions")
     }
 
-    enum CodingKeys: String, CodingKey { case provider, endpoint, model }
+    enum CodingKeys: String, CodingKey { case provider, endpoint, model, authMode }
 }
 
 extension AISettings {
@@ -103,46 +121,66 @@ extension AISettings {
         provider = try container.decodeIfPresent(AIProvider.self, forKey: .provider) ?? .local
         endpoint = try container.decodeIfPresent(String.self, forKey: .endpoint) ?? provider.endpoint
         model = try container.decodeIfPresent(String.self, forKey: .model) ?? provider.defaultModel
+        authMode = try container.decodeIfPresent(AIAuthMode.self, forKey: .authMode) ?? .apiKey
     }
 }
 
-/// The API key for a cloud provider (local models need none). Keychain only, one item per provider.
+/// API keys and OAuth credentials. Keychain only: one item per provider for keys, one per OAuth sign-in.
 enum AIKey {
     static let service = "local.usentry.unifi.ai"
 
-    private static func query(_ provider: AIProvider) -> [String: Any] {
+    private static func base(_ account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-            kSecAttrAccount as String: provider.rawValue,
+            kSecAttrAccount as String: account,
         ]
     }
 
-    static func read(_ provider: AIProvider) -> String {
-        var q = query(provider)
+    private static func readData(_ account: String) -> Data? {
+        var q = base(account)
         q[kSecReturnData as String] = true
         var value: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess, let data = value as? Data else {
-            return ""
+        guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess else { return nil }
+        return value as? Data
+    }
+
+    private static func writeData(_ data: Data?, account: String) {
+        guard let data else {
+            SecItemDelete(base(account) as CFDictionary)
+            return
         }
-        return String(data: data, encoding: .utf8) ?? ""
+        let changes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        ]
+        if SecItemUpdate(base(account) as CFDictionary, changes as CFDictionary) == errSecItemNotFound {
+            SecItemAdd(base(account).merging(changes) { _, new in new } as CFDictionary, nil)
+        }
+    }
+
+    static func read(_ provider: AIProvider) -> String {
+        readData(provider.rawValue).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
     static func write(_ key: String, provider: AIProvider) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            clear(provider)
-            return
-        }
-        let changes: [String: Any] = [
-            kSecValueData as String: Data(trimmed.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-        ]
-        if SecItemUpdate(query(provider) as CFDictionary, changes as CFDictionary) == errSecItemNotFound {
-            SecItemAdd(query(provider).merging(changes) { _, new in new } as CFDictionary, nil)
-        }
+        writeData(trimmed.isEmpty ? nil : Data(trimmed.utf8), account: provider.rawValue)
     }
 
-    static func clear(_ provider: AIProvider) { SecItemDelete(query(provider) as CFDictionary) }
+    static func clear(_ provider: AIProvider) { writeData(nil, account: provider.rawValue) }
+
+    static func readCredential(_ provider: AIProvider) -> OAuthCredential? {
+        guard let data = readData("oauth." + provider.rawValue) else { return nil }
+        return try? JSONDecoder().decode(OAuthCredential.self, from: data)
+    }
+
+    static func writeCredential(_ credential: OAuthCredential?, _ provider: AIProvider) {
+        guard let credential else {
+            writeData(nil, account: "oauth." + provider.rawValue)
+            return
+        }
+        writeData(try? JSONEncoder().encode(credential), account: "oauth." + provider.rawValue)
+    }
 }
 
 // MARK: - Client
@@ -159,14 +197,22 @@ struct AIClient: Sendable {
     let url: URL
     let model: String
     let key: String
+    let provider: AIProvider
+    let authMode: AIAuthMode
+    let oauthCredential: OAuthCredential?
     let send: Transport
 
-    init(settings: AISettings = .load(), key: String? = nil, send: Transport? = nil) throws {
+    init(
+        settings: AISettings = .load(), key: String? = nil, credential: OAuthCredential? = nil, send: Transport? = nil
+    ) throws {
         guard let url = settings.chatURL else { throw AIError(message: "Set a model endpoint first.") }
         let model = settings.model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !model.isEmpty else { throw AIError(message: "Set a model name first.") }
         self.url = url
         self.model = model
+        self.provider = settings.provider
+        self.authMode = settings.authMode
+        self.oauthCredential = credential
         self.key = key ?? AIKey.read(settings.provider)
         self.send =
             send
@@ -183,7 +229,159 @@ struct AIClient: Sendable {
             }
     }
 
+    /// Sends one prompt: an OAuth adapter (ChatGPT / Claude / Gemini) or plain chat completions.
     func chat(system: String, user: String) async throws -> String {
+        if authMode == .oauth, provider.supportsOAuth,
+            let credential = oauthCredential ?? AIKey.readCredential(provider)
+        {
+            return try await chatOAuth(credential, system: system, user: user)
+        }
+        return try await chatCompletions(system: system, user: user)
+    }
+
+    // MARK: OAuth adapters
+
+    private enum OAuthFailure: Error { case unauthorized }
+
+    private func chatOAuth(_ credential: OAuthCredential, system: String, user: String) async throws -> String {
+        do {
+            return try await oauthAttempt(credential, system: system, user: user)
+        } catch OAuthFailure.unauthorized {
+            guard let refreshed = try? await refreshCredential(credential) else {
+                throw AIError(message: "The \(provider.title) sign-in has expired — sign in again in Model settings.")
+            }
+            AIKey.writeCredential(refreshed, provider)
+            return try await oauthAttempt(refreshed, system: system, user: user)
+        }
+    }
+
+    private func oauthAttempt(_ credential: OAuthCredential, system: String, user: String) async throws -> String {
+        let request: URLRequest
+        switch provider {
+        case .chatgpt: request = chatGPTRequest(credential, system: system, user: user)
+        case .claude: request = claudeRequest(credential, system: system, user: user)
+        case .gemini: request = geminiRequest(credential, system: system, user: user)
+        default: throw AIError(message: "\(provider.title) has no sign-in.")
+        }
+        let (data, response) = try await send(request)
+        if response.statusCode == 401 || response.statusCode == 403 { throw OAuthFailure.unauthorized }
+        guard (200..<300).contains(response.statusCode) else {
+            let detail = String(data: data, encoding: .utf8)?.prefix(200) ?? ""
+            throw AIError(message: "The model endpoint returned HTTP \(response.statusCode). \(detail)")
+        }
+        switch provider {
+        case .chatgpt: return AIClient.textFromResponsesSSE(data)
+        case .claude: return try AIClient.textFromClaude(data)
+        case .gemini: return try AIClient.textFromGemini(data)
+        default: throw AIError(message: "Unsupported provider.")
+        }
+    }
+
+    private func refreshCredential(_ credential: OAuthCredential) async throws -> OAuthCredential? {
+        guard let spec = provider.oauthSpec, let refresh = credential.refreshToken else { return nil }
+        let (data, response) = try await send(spec.refreshRequest(refresh))
+        guard (200..<300).contains(response.statusCode) else { return nil }
+        return try? OAuthTokenResponse.credential(from: data, provider: provider, previous: credential)
+    }
+
+    private func chatGPTRequest(_ credential: OAuthCredential, system: String, user: String) -> URLRequest {
+        let body: [String: Any] = [
+            "model": model,
+            "instructions": system,
+            "input": [["type": "message", "role": "user", "content": [["type": "input_text", "text": user]]]],
+            "store": false,
+            "stream": true,
+        ]
+        var request = URLRequest(url: URL(string: "https://chatgpt.com/backend-api/codex/responses")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        request.setValue("responses=experimental", forHTTPHeaderField: "OpenAI-Beta")
+        request.setValue("Bearer " + credential.accessToken, forHTTPHeaderField: "Authorization")
+        if let account = credential.accountID { request.setValue(account, forHTTPHeaderField: "chatgpt-account-id") }
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    private func claudeRequest(_ credential: OAuthCredential, system: String, user: String) -> URLRequest {
+        let body: [String: Any] = [
+            "model": model, "max_tokens": 1500, "system": system,
+            "messages": [["role": "user", "content": user]],
+        ]
+        var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer " + credential.accessToken, forHTTPHeaderField: "Authorization")
+        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    private func geminiRequest(_ credential: OAuthCredential, system: String, user: String) -> URLRequest {
+        let body: [String: Any] = [
+            "systemInstruction": ["parts": [["text": system]]],
+            "contents": [["role": "user", "parts": [["text": user]]]],
+        ]
+        let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer " + credential.accessToken, forHTTPHeaderField: "Authorization")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    /// Joins `response.output_text.delta` events; falls back to the final `response.completed` output.
+    nonisolated static func textFromResponsesSSE(_ data: Data) -> String {
+        let text = String(decoding: data, as: UTF8.self)
+        var deltas = ""
+        var final: String?
+        for block in text.components(separatedBy: "\n\n") {
+            for line in block.split(separator: "\n") where line.hasPrefix("data: ") {
+                guard
+                    let json = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(6).utf8))
+                        as? [String: Any]
+                else { continue }
+                let type = json["type"] as? String ?? ""
+                if type == "response.output_text.delta", let delta = json["delta"] as? String { deltas += delta }
+                if type == "response.completed", let response = json["response"] as? [String: Any],
+                    let output = response["output"] as? [[String: Any]]
+                {
+                    var parts: [String] = []
+                    for item in output {
+                        for content in item["content"] as? [[String: Any]] ?? [] {
+                            if let value = content["text"] as? String { parts.append(value) }
+                        }
+                    }
+                    if !parts.isEmpty { final = parts.joined() }
+                }
+            }
+        }
+        return final ?? deltas
+    }
+
+    nonisolated static func textFromClaude(_ data: Data) throws -> String {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let content = root["content"] as? [[String: Any]]
+        else { throw AIError(message: "Unexpected response from Claude.") }
+        let text = content.compactMap { $0["text"] as? String }.joined()
+        guard !text.isEmpty else { throw AIError(message: "Claude returned no text.") }
+        return text
+    }
+
+    nonisolated static func textFromGemini(_ data: Data) throws -> String {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let candidates = root["candidates"] as? [[String: Any]],
+            let content = candidates.first?["content"] as? [String: Any],
+            let parts = content["parts"] as? [[String: Any]]
+        else { throw AIError(message: "Unexpected response from Gemini.") }
+        let text = parts.compactMap { $0["text"] as? String }.joined()
+        guard !text.isEmpty else { throw AIError(message: "Gemini returned no text.") }
+        return text
+    }
+
+    private func chatCompletions(system: String, user: String) async throws -> String {
         let payload: [String: Any] = [
             "model": model,
             "stream": false,

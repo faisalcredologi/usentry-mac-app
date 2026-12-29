@@ -115,4 +115,38 @@ final class UniFiLiveTests: XCTestCase {
         XCTAssertFalse(turn.proposals.isEmpty, "no proposal parsed from reply: \(turn.reply.prefix(200))")
         if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
     }
+
+    /// OAuth adapters against the real endpoints, using the CLIs' existing sign-ins
+    /// (set USENTRY_LIVE_OAUTH=1). ChatGPT uses the codex token, Claude the Claude Code keychain item.
+    func testOAuthAdaptersLive() async throws {
+        guard ProcessInfo.processInfo.environment["USENTRY_LIVE_OAUTH"] == "1" else {
+            throw XCTSkip("Set USENTRY_LIVE_OAUTH=1 to run the OAuth adapter checks.")
+        }
+        if let codex = OAuthImport.codexCredential() {
+            let settings = AISettings(
+                provider: .chatgpt, endpoint: AIProvider.chatgpt.endpoint, model: "gpt-6-astra", authMode: .oauth)
+            let client = try AIClient(settings: settings, credential: codex)
+            let reply = try await client.chat(system: "Reply with one word.", user: "say ok")
+            XCTAssertFalse(reply.isEmpty)
+        }
+        if let claude = OAuthImport.claudeCredential() {
+            let settings = AISettings(
+                provider: .claude, endpoint: AIProvider.claude.endpoint, model: "claude-haiku-4-5-20251001",
+                authMode: .oauth)
+            let client = try AIClient(settings: settings, credential: claude)
+            let reply = try await client.chat(system: "Reply with one word.", user: "say ok")
+            XCTAssertFalse(reply.isEmpty)
+        }
+    }
+
+    /// The Prime M5 tensorfold endpoint (tunnel 127.0.0.1:18092) answers qwen4-35b.
+    func testPrimeModelLive() async throws {
+        guard ProcessInfo.processInfo.environment["USENTRY_LIVE_PRIME"] == "1" else {
+            throw XCTSkip("Set USENTRY_LIVE_PRIME=1 to check the Prime M5 model.")
+        }
+        let settings = AISettings(provider: .prime)
+        let client = try AIClient(settings: settings)
+        let reply = try await client.chat(system: "Reply with one word.", user: "say ok")
+        XCTAssertFalse(reply.isEmpty)
+    }
 }

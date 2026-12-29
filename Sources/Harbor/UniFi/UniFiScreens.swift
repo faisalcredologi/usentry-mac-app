@@ -773,7 +773,7 @@ struct UniFiAssistantScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Label(settings.provider.title, systemImage: settings.provider.symbol).smallText()
-                Text("· \(settings.model)").smallText()
+                Text("· \(settings.model)" + (settings.authMode == .oauth ? " · OAuth" : "")).smallText()
                 Spacer()
                 Button("Model settings…") { showSettings = true }.buttonStyle(Quiet())
             }
@@ -1012,14 +1012,57 @@ struct AISettingsSheet: View {
     @State private var provider = AISettings.load().provider
     @State private var endpoint = AISettings.load().endpoint
     @State private var model = AISettings.load().model
+    @State private var authMode = AISettings.load().authMode
     @State private var key = AIKey.read(AISettings.load().provider)
+    @State private var credential = AIKey.readCredential(AISettings.load().provider)
+    @State private var signIn = OAuthSignIn()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Model").font(Brand.display(20, .bold)).foregroundStyle(Color.ink)
             Text("Pick one, and switch whenever you like.").smallText()
+            providerRow("On your network", AIProvider.localGroup)
+            providerRow("Cloud", AIProvider.cloudGroup)
+            VStack(alignment: .leading, spacing: 10) {
+                UniFiField(label: "Endpoint") { TextField("http://127.0.0.1:11434", text: $endpoint) }
+                UniFiField(label: "Model") { TextField("qwen3:4b", text: $model) }
+                if provider.supportsOAuth {
+                    UniFiField(label: "Sign-in") {
+                        Picker("", selection: $authMode) {
+                            Text("API key").tag(AIAuthMode.apiKey)
+                            Text("OAuth").tag(AIAuthMode.oauth)
+                        }
+                        .pickerStyle(.segmented).labelsHidden()
+                    }
+                }
+                if provider.supportsOAuth && authMode == .oauth {
+                    oauthRow
+                } else if provider.needsKey {
+                    UniFiField(label: "API key") {
+                        SecureField("paste your \(provider.title) API key", text: $key)
+                    }
+                }
+            }
+            .panel()
+            Text(
+                "Passwords and keys are never sent — the AI sees settings such as rules and device names, not your API key."
+            )
+            .smallText()
             HStack(spacing: 10) {
-                ForEach(AIProvider.allCases) { option in
+                Button("Save") { save() }.buttonStyle(Primary())
+                Button("Cancel") { dismiss() }.buttonStyle(Quiet())
+            }
+        }
+        .padding(22)
+        .background(Color.page)
+        .frame(width: 640)
+    }
+
+    private func providerRow(_ title: String, _ providers: [AIProvider]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).eyebrow()
+            HStack(spacing: 10) {
+                ForEach(providers) { option in
                     Button { select(option) } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             Image(systemName: option.symbol).font(.system(size: 15, weight: .semibold))
@@ -1030,7 +1073,7 @@ struct AISettingsSheet: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(12)
-                        .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous).fill(
                                 Brand.slate.opacity(option == provider ? 0.9 : 0.4))
@@ -1043,33 +1086,56 @@ struct AISettingsSheet: View {
                     .buttonStyle(.plain)
                 }
             }
-            VStack(alignment: .leading, spacing: 10) {
-                UniFiField(label: "Endpoint") { TextField("http://127.0.0.1:11434", text: $endpoint) }
-                UniFiField(label: "Model") { TextField("qwen3:4b", text: $model) }
-                UniFiField(label: "API key") {
-                    SecureField(
-                        provider.needsKey ? "paste your \(provider.title) API key" : "not needed for local models",
-                        text: $key)
-                }
+        }
+    }
+
+    @ViewBuilder private var oauthRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: credential == nil ? "person.crop.circle.badge.questionmark" : "checkmark.seal.fill")
+                    .foregroundStyle(credential == nil ? Color.secondary : Color.lime)
+                Text(credential == nil ? "Not signed in" : "Signed in — \(credential?.label ?? provider.title)")
+                    .font(.ui(12, .medium)).foregroundStyle(Color.ink)
+                Spacer()
             }
-            .panel()
-            Text(
-                "Passwords and keys are never sent — the AI sees settings such as rules and device names, not your API key."
-            )
-            .smallText()
-            HStack(spacing: 10) {
-                Button("Save") {
-                    AIKey.write(key, provider: provider)
-                    AISettings(provider: provider, endpoint: endpoint, model: model).save()
-                    dismiss()
+            HStack(spacing: 8) {
+                Button(signIn.state(provider) == .waiting ? "Waiting for browser…" : "Sign in with \(provider.title)") {
+                    Task {
+                        await signIn.signIn(provider)
+                        credential = AIKey.readCredential(provider)
+                    }
                 }
                 .buttonStyle(Primary())
-                Button("Cancel") { dismiss() }.buttonStyle(Quiet())
+                .disabled(signIn.state(provider) == .waiting)
+                Button("Use existing \(importName) sign-in") { importExisting() }
+                    .buttonStyle(Quiet())
+                    .disabled(OAuthImport.credential(provider) == nil)
             }
+            if case .failed(let message) = signIn.state(provider) {
+                Text(message).font(.ui(12)).foregroundStyle(Color.coral)
+            }
+            if case .waiting = signIn.state(provider) {
+                Text("Finish in your browser, then come back here.").smallText()
+            }
+            Text("Signs in with your \(provider.title) subscription; the token stays in the Keychain.").smallText()
         }
-        .padding(22)
-        .background(Color.page)
-        .frame(width: 620)
+        .padding(.top, 2)
+    }
+
+    private var importName: String {
+        switch provider {
+        case .chatgpt: return "Codex CLI"
+        case .claude: return "Claude Code"
+        case .gemini: return "Gemini CLI"
+        default: return "CLI"
+        }
+    }
+
+    private func importExisting() {
+        guard let found = OAuthImport.credential(provider) else { return }
+        AIKey.writeCredential(found, provider)
+        credential = found
+        authMode = .oauth
     }
 
     private func select(_ option: AIProvider) {
@@ -1077,6 +1143,14 @@ struct AISettingsSheet: View {
         endpoint = option.endpoint
         model = option.defaultModel
         key = AIKey.read(option)
+        credential = AIKey.readCredential(option)
+        authMode = (option.supportsOAuth && credential != nil) ? .oauth : .apiKey
+    }
+
+    private func save() {
+        if provider.needsKey { AIKey.write(key, provider: provider) }
+        AISettings(provider: provider, endpoint: endpoint, model: model, authMode: authMode).save()
+        dismiss()
     }
 }
 
