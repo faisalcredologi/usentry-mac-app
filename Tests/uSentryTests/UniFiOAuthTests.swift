@@ -63,6 +63,53 @@ final class UniFiOAuthTests: XCTestCase {
         XCTAssertEqual(try AIClient.textFromGemini(gemini), "hi")
     }
 
+    func testModelCatalogParsesBothShapes() {
+        XCTAssertEqual(
+            AIModelCatalog.parse(["models": [["name": "qwen3:4b"], ["name": "qwen3-embedding:0.6b"]]]),
+            ["qwen3:4b", "qwen3-embedding:0.6b"])
+        XCTAssertEqual(
+            AIModelCatalog.parse(["data": [["id": "qwen4-35b-mlx4"], ["id": "qwen4-35b"]]]),
+            ["qwen4-35b-mlx4", "qwen4-35b"])
+        XCTAssertEqual(AIModelCatalog.parse(["nothing": 1]), [])
+    }
+
+    func testModelCatalogCuratedLists() {
+        XCTAssertTrue(AIModelCatalog.suggested(.chatgpt, .oauth).contains("gpt-6-astra"))
+        XCTAssertTrue(AIModelCatalog.suggested(.chatgpt, .apiKey).contains("gpt-4.1-mini"))
+        XCTAssertTrue(AIModelCatalog.suggested(.claude, .oauth).contains("claude-haiku-4-5-20251001"))
+        XCTAssertTrue(AIModelCatalog.suggested(.ollamaCloud, .apiKey).contains("gpt-oss:120b-cloud"))
+        XCTAssertTrue(AIModelCatalog.suggested(.gemini, .apiKey).contains("gemini-2.5-flash"))
+        XCTAssertTrue(AIModelCatalog.suggested(.local, .apiKey).isEmpty)
+    }
+
+    func testSelectingProviderMatchesAuthModeAndModel() {
+        let base = AISettings()
+        let claude = base.selecting(.claude, hasCredential: true)
+        XCTAssertEqual(claude.provider, .claude)
+        XCTAssertEqual(claude.authMode, .oauth)
+        XCTAssertEqual(claude.model, "claude-haiku-4-5-20251001")
+        let chatgpt = base.selecting(.chatgpt, hasCredential: true)
+        XCTAssertEqual(chatgpt.authMode, .oauth)
+        XCTAssertEqual(chatgpt.model, "gpt-6-astra")
+        let keyed = base.selecting(.chatgpt, hasCredential: false)
+        XCTAssertEqual(keyed.authMode, .apiKey)
+        XCTAssertEqual(keyed.model, "gpt-4.1-mini")
+        let prime = base.selecting(.prime, hasCredential: false)
+        XCTAssertEqual(prime.model, "qwen4-35b-mlx4")
+        XCTAssertEqual(prime.endpoint, "http://127.0.0.1:18092/v1")
+    }
+
+    func testAuthModeSwitchMovesTheDefaultModel() {
+        let apiKey = AISettings(
+            provider: .chatgpt, endpoint: AIProvider.chatgpt.endpoint, model: "gpt-4.1-mini", authMode: .apiKey)
+        XCTAssertEqual(apiKey.withAuthMode(.oauth).model, "gpt-6-astra")
+        XCTAssertEqual(apiKey.withAuthMode(.oauth).authMode, .oauth)
+        let custom = AISettings(
+            provider: .chatgpt, endpoint: AIProvider.chatgpt.endpoint, model: "my-model", authMode: .apiKey)
+        XCTAssertEqual(custom.withAuthMode(.oauth).model, "my-model")
+        XCTAssertEqual(apiKey.withAuthMode(.oauth).withAuthMode(.apiKey).model, "gpt-4.1-mini")
+    }
+
     func testGeminiClientPairParsing() {
         let sample = "x={client_id:'123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com',client_secret:'GOCSPX-abcDEF123_-'}"
         let pair = OAuthClientConfig.pairs(in: sample)

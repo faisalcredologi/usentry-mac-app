@@ -71,6 +71,30 @@ enum AIProvider: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// What the provider's subscription serves over OAuth (API-key models are rejected there).
+    var oauthDefaultModel: String {
+        switch self {
+        case .chatgpt: return "gpt-6-astra"
+        case .claude: return "claude-haiku-4-5-20251001"
+        case .gemini: return "gemini-2.5-flash"
+        default: return defaultModel
+        }
+    }
+
+    /// A few model names that work for this provider in the given auth mode.
+    func suggestedModels(_ mode: AIAuthMode) -> [String] {
+        switch self {
+        case .chatgpt:
+            return mode == .oauth ? ["gpt-6-astra", "gpt-6-sol"] : ["gpt-4.1-mini", "gpt-4.1"]
+        case .claude:
+            return ["claude-haiku-4-5-20251001", "claude-sonnet-5-6", "claude-opus-5-6"]
+        case .gemini:
+            return ["gemini-2.5-flash", "gemini-2.5-pro"]
+        default:
+            return []
+        }
+    }
+
     var needsKey: Bool { self == .ollamaCloud || self == .gemini || self == .chatgpt || self == .claude }
     var supportsOAuth: Bool { oauthSpec != nil }
     var isLocal: Bool { self == .local || self == .prime }
@@ -115,6 +139,26 @@ struct AISettings: Codable, Equatable {
 }
 
 extension AISettings {
+    /// Switches provider: endpoint, model and auth mode all follow (OAuth when a credential exists).
+    func selecting(_ option: AIProvider, hasCredential: Bool) -> AISettings {
+        var next = self
+        next.provider = option
+        next.endpoint = option.endpoint
+        next.authMode = (option.supportsOAuth && hasCredential) ? .oauth : .apiKey
+        next.model = next.authMode == .oauth ? option.oauthDefaultModel : option.defaultModel
+        return next
+    }
+
+    /// Switches API key ↔ OAuth; the model follows when it was still the other mode's default.
+    func withAuthMode(_ mode: AIAuthMode) -> AISettings {
+        var next = self
+        guard provider.supportsOAuth else { return next }
+        let otherDefault = authMode == .oauth ? provider.oauthDefaultModel : provider.defaultModel
+        next.authMode = mode
+        if model == otherDefault { next.model = mode == .oauth ? provider.oauthDefaultModel : provider.defaultModel }
+        return next
+    }
+
     /// Tolerates settings saved before the provider picker existed.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)

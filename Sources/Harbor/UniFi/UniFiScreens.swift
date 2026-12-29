@@ -1016,6 +1016,8 @@ struct AISettingsSheet: View {
     @State private var key = AIKey.read(AISettings.load().provider)
     @State private var credential = AIKey.readCredential(AISettings.load().provider)
     @State private var signIn = OAuthSignIn()
+    @State private var models: [String] = []
+    @State private var loadingModels = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1025,7 +1027,18 @@ struct AISettingsSheet: View {
             providerRow("Cloud", AIProvider.cloudGroup)
             VStack(alignment: .leading, spacing: 10) {
                 UniFiField(label: "Endpoint") { TextField("http://127.0.0.1:11434", text: $endpoint) }
-                UniFiField(label: "Model") { TextField("qwen3:4b", text: $model) }
+                UniFiField(label: "Model") {
+                    HStack(spacing: 6) {
+                        Picker("", selection: $model) {
+                            ForEach(modelOptions, id: \.self) { name in
+                                Text(name).tag(name)
+                            }
+                        }
+                        .labelsHidden()
+                        .disabled(modelOptions.isEmpty)
+                        if loadingModels { ProgressView().controlSize(.small) }
+                    }
+                }
                 if provider.supportsOAuth {
                     UniFiField(label: "Sign-in") {
                         Picker("", selection: $authMode) {
@@ -1033,6 +1046,11 @@ struct AISettingsSheet: View {
                             Text("OAuth").tag(AIAuthMode.oauth)
                         }
                         .pickerStyle(.segmented).labelsHidden()
+                        .onChange(of: authMode) { _, mode in
+                            let next = AISettings(provider: provider, endpoint: endpoint, model: model, authMode: authMode)
+                                .withAuthMode(mode)
+                            model = next.model
+                        }
                     }
                 }
                 if provider.supportsOAuth && authMode == .oauth {
@@ -1056,6 +1074,24 @@ struct AISettingsSheet: View {
         .padding(22)
         .background(Color.page)
         .frame(width: 640)
+        .task(id: catalogKey) { await loadModels() }
+    }
+
+    private var catalogKey: String {
+        "\(provider.rawValue)|\(authMode.rawValue)|\(String(credential?.accessToken.prefix(8) ?? ""))"
+    }
+
+    /// The dropdown entries: the fetched list when there is one, plus the selected model if it is not in it.
+    private var modelOptions: [String] {
+        var list = models.isEmpty ? AIModelCatalog.suggested(provider, authMode) : models
+        if !model.isEmpty, !list.contains(model) { list.insert(model, at: 0) }
+        return list
+    }
+
+    private func loadModels() async {
+        loadingModels = true
+        defer { loadingModels = false }
+        models = await AIModelCatalog.fetch(provider, mode: authMode, credential: credential)
     }
 
     private func providerRow(_ title: String, _ providers: [AIProvider]) -> some View {
@@ -1139,12 +1175,15 @@ struct AISettingsSheet: View {
     }
 
     private func select(_ option: AIProvider) {
-        provider = option
-        endpoint = option.endpoint
-        model = option.defaultModel
+        let found = AIKey.readCredential(option)
+        let next = AISettings(provider: provider, endpoint: endpoint, model: model, authMode: authMode)
+            .selecting(option, hasCredential: found != nil)
+        provider = next.provider
+        endpoint = next.endpoint
+        model = next.model
+        authMode = next.authMode
         key = AIKey.read(option)
-        credential = AIKey.readCredential(option)
-        authMode = (option.supportsOAuth && credential != nil) ? .oauth : .apiKey
+        credential = found
     }
 
     private func save() {
