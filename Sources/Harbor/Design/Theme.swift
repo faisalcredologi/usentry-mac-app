@@ -357,11 +357,6 @@ enum Format {
         if value > 0 && value < 1 { return (String(format: "%.1f", value * 1000), "Kbps") }
         return (String(format: "%.2f", value), "Mbps")
     }
-    /// The appliance formats these as bare megabytes, so prefer the raw byte count.
-    static func memory(_ row: Row, _ key: String) -> String {
-        guard let bytes = Double(row[key] ?? ""), bytes >= 1_048_576 else { return row.field(key + "_frmt") }
-        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .memory)
-    }
     static func bytes(_ raw: String?) -> String {
         guard let raw, let bytes = Int64(raw) else { return "—" }
         return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)

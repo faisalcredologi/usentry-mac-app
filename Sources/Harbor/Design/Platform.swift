@@ -98,6 +98,8 @@ extension Font {
 extension EnvironmentValues {
     /// Phone-width layouts. Always false on the Mac.
     @Entry var narrow = false
+    /// The one-column layout. True when the window is narrower than 780 points.
+    @Entry var compact = false
     /// The one-column layout with tabs. Follows the room there is, not the device: an iPhone Duo
     /// has it while closed and loses it when opened, with the app running.
     @Entry var handset = false
