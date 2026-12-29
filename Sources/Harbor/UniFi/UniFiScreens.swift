@@ -3,9 +3,12 @@ import SwiftUI
 /// Root of the read-only uSentry UI: a picker over the five UniFi screens.
 struct UniFiRootView: View {
     @State private var store: UniFiStore
-    @State private var tab: UniFiStore.Tab = .overview
+    @Binding var tab: UniFiStore.Tab
 
-    init(store: UniFiStore) { _store = State(initialValue: store) }
+    init(store: UniFiStore, tab: Binding<UniFiStore.Tab>) {
+        _store = State(initialValue: store)
+        _tab = tab
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -19,7 +22,9 @@ struct UniFiRootView: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(Quiet())
                     .disabled(store.loading)
+                    .keyboardShortcut("r", modifiers: .command)
                     .help("Reload from the console")
+                if store.loading { ProgressView().controlSize(.small) }
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
@@ -33,8 +38,16 @@ struct UniFiRootView: View {
                     }
                     if store.site == nil && store.loading {
                         ProgressView().padding(.top, 40)
-                    } else if store.site == nil && store.error == nil {
-                        Text("No data yet.").smallText()
+                    } else if store.site == nil, let error = store.error {
+                        EmptyCard(
+                            image: "wifi.exclamationmark",
+                            title: "Could not load data",
+                            hint: error)
+                    } else if store.site == nil {
+                        EmptyCard(
+                            image: "network",
+                            title: "No data yet",
+                            hint: "Reload to fetch data from the console.")
                     } else {
                         content
                     }
@@ -96,7 +109,7 @@ struct UniFiDevicesScreen: View {
                     title: device.name,
                     subtitle: [device.model, device.ipAddress, device.firmwareVersion].compactMap { $0 }.joined(separator: " · "),
                     badge: device.state,
-                    badgeTint: device.state == "ONLINE" ? .green : .dim)
+                    badgeTint: device.state == "ONLINE" ? .lime : .dim)
             }
         }
     }
@@ -156,8 +169,9 @@ struct UniFiFirewallScreen: View {
             Text("Policies").titleFont(15)
             ForEach(store.policiesByIndex) { policy in
                 UniFiRow(
-                    title: "\(policy.index). \(policy.name)",
-                    subtitle: policy.action.type ?? "—",
+                    title: policy.name,
+                    subtitle: ["Rule \(policy.index)", policy.action.type ?? "—"]
+                        .compactMap { $0 }.joined(separator: " · "),
                     badge: policy.enabled ? "enabled" : "disabled",
                     badgeTint: policy.enabled ? .accent : .dim)
             }

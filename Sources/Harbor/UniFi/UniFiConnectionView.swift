@@ -3,6 +3,8 @@ import SwiftUI
 /// UniFi console connection screen: address + API key + "Test connection".
 struct UniFiConnectionView: View {
     @Bindable var model: UniFiConnectionModel
+    /// Called when the user presses Enter in a field: submits the whole connect form.
+    var onSubmit: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -19,9 +21,10 @@ struct UniFiConnectionView: View {
                     SecureField("X-API-Key", text: $model.key).inputStyle()
                 }
             }
+            .onSubmit { onSubmit() }
             HStack(spacing: 12) {
                 Button("Test connection") { Task { await model.test() } }
-                    .buttonStyle(Primary())
+                    .buttonStyle(Quiet())
                     .disabled(model.address.isEmpty || model.key.isEmpty || model.status == .testing)
                 status
             }

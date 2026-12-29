@@ -7,6 +7,8 @@ import SwiftUI
     private(set) var store: UniFiStore?
     private(set) var connecting = false
     private(set) var error: String?
+    /// The selected section; owned here so menu-bar shortcuts (⌘1–⌘5) can reach it.
+    var tab: UniFiStore.Tab = .overview
 
     init() { restore() }
 
@@ -29,10 +31,8 @@ import SwiftUI
         error = nil
         defer { connecting = false }
         await model.test()
-        guard model.isConnected else {
-            if case .failed(let message) = model.status { error = message }
-            return
-        }
+        // The connection form already shows a failed test inline; not duplicating it here.
+        guard model.isConnected else { return }
         do {
             try model.save()
             restore()
@@ -56,13 +56,13 @@ import SwiftUI
 
 /// First screen: the connection form until a console is saved, then the read-only UniFi screens.
 struct UniFiAppView: View {
-    var session: UniFiSession
+    @Bindable var session: UniFiSession
     @State private var connection = UniFiConnectionModel()
 
     var body: some View {
         Group {
             if let store = session.store {
-                UniFiRootView(store: store)
+                UniFiRootView(store: store, tab: $session.tab)
                     .toolbar {
                         ToolbarItem {
                             Button("Disconnect") { session.disconnect() }
@@ -80,7 +80,7 @@ struct UniFiAppView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("uSentry").titleFont(28)
                 Text("A read-only view of your UniFi Network.").smallText()
-                UniFiConnectionView(model: connection)
+                UniFiConnectionView(model: connection, onSubmit: { Task { await session.connect(using: connection) } })
                 HStack(spacing: 12) {
                     Button("Connect") { Task { await session.connect(using: connection) } }
                         .buttonStyle(Primary())

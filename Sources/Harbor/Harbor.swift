@@ -10,5 +10,14 @@ import SwiftUI
         }
         .defaultSize(width: 1100, height: 760)
         .windowToolbarStyle(.unified)
+        .commands {
+            CommandMenu("Section") {
+                ForEach(Array(UniFiStore.Tab.allCases.enumerated()), id: \.element) { index, tab in
+                    Button(tab.rawValue) { session.tab = tab }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+                        .disabled(session.store == nil)
+                }
+            }
+        }
     }
 }
