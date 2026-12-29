@@ -11,6 +11,28 @@ import Observation
         case firewall = "Firewall"
         case assistant = "Assistant"
         var id: String { rawValue }
+
+        var symbol: String {
+            switch self {
+            case .overview: return "gauge.with.dots.needle.67percent"
+            case .devices: return "network"
+            case .clients: return "laptopcomputer"
+            case .networks: return "wifi"
+            case .firewall: return "shield.lefthalf.filled"
+            case .assistant: return "sparkles"
+            }
+        }
+
+        var blurb: String {
+            switch self {
+            case .overview: return "Your network at a glance"
+            case .devices: return "Adopted UniFi devices"
+            case .clients: return "Connected clients"
+            case .networks: return "Networks, VLANs and Wi-Fi"
+            case .firewall: return "Policies and zones"
+            case .assistant: return "Ask a model, review a change, apply it"
+            }
+        }
     }
 
     private(set) var site: UniFiSite?

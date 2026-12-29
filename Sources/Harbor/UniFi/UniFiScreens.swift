@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Root of the uSentry UI: a picker over the five UniFi screens.
+/// The app shell: a sidebar of sections beside the selected screen.
 struct UniFiRootView: View {
     @State private var store: UniFiStore
     @Binding var tab: UniFiStore.Tab
@@ -13,59 +13,83 @@ struct UniFiRootView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                AppMark(size: 26)
-                Wordmark(size: 16)
-                Picker("Section", selection: $tab) {
-                    ForEach(UniFiStore.Tab.allCases) { Text($0.rawValue).tag($0) }
+        NavigationSplitView {
+            sidebar
+        } detail: {
+            detail
+        }
+        .navigationSplitViewStyle(.balanced)
+        .task { if store.site == nil { await store.load() } }
+    }
+
+    private var sidebar: some View {
+        List(selection: $tab) {
+            Section {
+                ForEach(UniFiStore.Tab.allCases) { item in
+                    Label(item.rawValue, systemImage: item.symbol).tag(item)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+            } header: {
+                HStack(spacing: 8) {
+                    AppMark(size: 22)
+                    Wordmark(size: 14)
+                }
+                .padding(.vertical, 6)
+            }
+            Section("Console") {
+                LabeledContent("Site") {
+                    Text(store.site?.name ?? "—").font(.ui(12, .semibold))
+                }
+                LabeledContent("Devices") {
+                    Text("\(store.onlineDevices) / \(store.devices.count)").font(.ui(12))
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 260)
+    }
+
+    private var detail: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(tab.rawValue).font(Brand.display(26, .bold)).foregroundStyle(Color.ink)
+                    Text(tab.blurb).smallText()
+                }
+                if let writeError = store.writeError {
+                    Notice(message: writeError, icon: "exclamationmark.triangle.fill", tint: .coral)
+                }
+                if let error = store.error {
+                    Notice(message: error, icon: "exclamationmark.triangle.fill", tint: .amber)
+                }
+                if store.site == nil && store.loading {
+                    ProgressView().padding(.top, 40)
+                } else if store.site == nil, let error = store.error {
+                    EmptyCard(image: "wifi.exclamationmark", title: "Could not load data", hint: error)
+                } else if store.site == nil {
+                    EmptyCard(
+                        image: "network", title: "No data yet", hint: "Press Reload to fetch data from the console.")
+                } else {
+                    content
+                }
+            }
+            .padding(.horizontal, 26)
+            .padding(.vertical, 20)
+            .frame(maxWidth: 1150, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background { Ambient(tone: Brand.teal, strength: 1.0).ignoresSafeArea() }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
                 Button("Reload", systemImage: "arrow.clockwise") { Task { await store.load() } }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(Quiet())
                     .disabled(store.loading)
                     .keyboardShortcut("r", modifiers: .command)
                     .help("Reload from the console")
-                if store.loading { ProgressView().controlSize(.small) }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let writeError = store.writeError {
-                        Label(writeError, systemImage: "exclamationmark.triangle.fill")
-                            .font(.ui(12)).foregroundStyle(Color.coral)
-                    }
-                    if let error = store.error {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .font(.ui(12)).foregroundStyle(Color.amber)
-                    }
-                    if store.site == nil && store.loading {
-                        ProgressView().padding(.top, 40)
-                    } else if store.site == nil, let error = store.error {
-                        EmptyCard(
-                            image: "wifi.exclamationmark",
-                            title: "Could not load data",
-                            hint: error)
-                    } else if store.site == nil {
-                        EmptyCard(
-                            image: "network",
-                            title: "No data yet",
-                            hint: "Reload to fetch data from the console.")
-                    } else {
-                        content
-                    }
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 40)
-                .frame(maxWidth: 1200, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if store.loading {
+                ToolbarItem(placement: .primaryAction) { ProgressView().controlSize(.small) }
             }
         }
-        .task { if store.site == nil { await store.load() } }
     }
 
     @ViewBuilder private var content: some View {
@@ -82,25 +106,55 @@ struct UniFiRootView: View {
 
 // MARK: - Overview
 
+struct UniFiStat: View {
+    let icon: String
+    let label: String
+    let value: String
+    var detail: String?
+    var tint: Color = .accent
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            IconBox(name: icon, tint: tint, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).smallText()
+                Text(value)
+                    .font(Brand.display(21, .semibold)).foregroundStyle(Color.ink)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                if let detail, !detail.isEmpty {
+                    Text(detail).smallText().lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .panel()
+    }
+}
+
 struct UniFiOverviewScreen: View {
     var store: UniFiStore
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12)], spacing: 12) {
-            UniFiCard(title: "Site") { Text(store.site?.name ?? "—").titleFont(20) }
-            UniFiCard(title: "WAN") {
-                Text(store.wans.map(\.name).joined(separator: ", ")).titleFont(15)
-            }
-            UniFiCard(title: "Devices") {
-                Text("\(store.onlineDevices) online / \(store.devices.count)").titleFont(20)
-            }
-            UniFiCard(title: "Clients") { Text("\(store.clients.count)").titleFont(20) }
-            UniFiCard(title: "Networks") { Text("\(store.networks.count)").titleFont(20) }
-            UniFiCard(title: "Wi-Fi") { Text("\(store.wifi.count)").titleFont(20) }
-            UniFiCard(title: "Firewall policies") {
-                Text("\(store.enabledPolicies) enabled / \(store.policies.count)").titleFont(20)
-            }
-            UniFiCard(title: "Firewall zones") { Text("\(store.zones.count)").titleFont(20) }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 235), spacing: 14)], spacing: 14) {
+            UniFiStat(
+                icon: "building.2", label: "Site", value: store.site?.name ?? "—",
+                detail: store.site?.internalReference)
+            UniFiStat(
+                icon: "globe", label: "WAN", value: "\(store.wans.count)",
+                detail: store.wans.map(\.name).joined(separator: ", "), tint: .ice)
+            UniFiStat(
+                icon: "network", label: "Devices", value: "\(store.onlineDevices) / \(store.devices.count)",
+                detail: "online / total")
+            UniFiStat(icon: "laptopcomputer", label: "Clients", value: "\(store.clients.count)", tint: .ice)
+            UniFiStat(
+                icon: "wifi", label: "Wi-Fi", value: "\(store.wifi.count)",
+                detail: "\(store.wifi.filter { $0.enabled != false }.count) enabled")
+            UniFiStat(icon: "lan", label: "Networks", value: "\(store.networks.count)")
+            UniFiStat(
+                icon: "shield.lefthalf.filled", label: "Firewall policies",
+                value: "\(store.enabledPolicies) / \(store.policies.count)", detail: "enabled / total", tint: .coral)
+            UniFiStat(
+                icon: "square.stack.3d.up", label: "Firewall zones", value: "\(store.zones.count)", tint: .coral)
         }
     }
 }
@@ -123,21 +177,49 @@ struct UniFiDevicesScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            UniFiFilterField(text: $query, placeholder: "Filter devices by name, model, IP or MAC")
+            SearchBox(text: $query, hint: "Filter devices")
             ForEach(filtered) { device in
-                Button { selected = device } label: {
-                    UniFiRow(
-                        title: device.name,
-                        subtitle: [device.model, device.ipAddress, device.firmwareVersion].compactMap { $0 }
-                            .joined(separator: " · "),
-                        badge: device.state,
-                        badgeTint: device.state == "ONLINE" ? .lime : .dim)
-                }
-                .buttonStyle(.plain)
+                Button { selected = device } label: { UniFiDeviceRow(device: device) }
+                    .buttonStyle(.plain)
             }
             if filtered.isEmpty { Text("No devices match the filter.").smallText() }
         }
         .sheet(item: $selected) { device in DeviceDetailSheet(store: store, device: device) }
+    }
+}
+
+struct UniFiDeviceRow: View {
+    let device: UniFiDevice
+
+    private var online: Bool { device.state == "ONLINE" }
+
+    private var symbol: String {
+        let model = device.model.uppercased()
+        if model.contains("UDM") || model.contains("UXG") || model.contains("UGW") || model.contains("UDR") {
+            return "shield.lefthalf.filled"
+        }
+        if model.contains("AP") || model.hasPrefix("U6") || model.hasPrefix("U7") || model.contains("UHD") {
+            return "wifi"
+        }
+        if model.contains("SW") || model.contains("FLEX") { return "network" }
+        return "cpu"
+    }
+
+    var body: some View {
+        RowHover {
+            HStack(spacing: 12) {
+                IconBox(name: symbol, tint: online ? .accent : .dim, size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(device.name).titleFont(13)
+                    Text(
+                        [device.model, device.ipAddress, device.firmwareVersion].compactMap { $0 }
+                            .joined(separator: " · ")
+                    ).smallText()
+                }
+                Spacer(minLength: 8)
+                Badge(title: device.state ?? "—", tone: online ? .lime : .dim)
+            }
+        }
     }
 }
 
@@ -151,14 +233,19 @@ struct DeviceDetailSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(device.name).titleFont(20)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    IconBox(name: "network", tint: .accent, size: 42)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(device.name).font(Brand.display(20, .bold)).foregroundStyle(Color.ink)
+                        Text(device.model).smallText()
+                    }
+                }
                 if let error {
                     Text(error).font(.ui(12)).foregroundStyle(Color.coral)
                 }
                 if let detail {
                     VStack(alignment: .leading, spacing: 8) {
-                        UniFiDetailRow(label: "Model", value: detail.model ?? "—")
                         UniFiDetailRow(label: "State", value: detail.state ?? "—")
                         UniFiDetailRow(label: "IP address", value: detail.ipAddress ?? "—")
                         UniFiDetailRow(label: "MAC address", value: detail.macAddress ?? "—")
@@ -168,11 +255,12 @@ struct DeviceDetailSheet: View {
                         UniFiDetailRow(label: "Adopted", value: UniFiFormat.date(detail.adoptedAt))
                         UniFiDetailRow(label: "Provisioned", value: UniFiFormat.date(detail.provisionedAt))
                     }
+                    .panel()
                 } else if error == nil {
                     ProgressView().controlSize(.small)
                 }
                 if let stats {
-                    Text("Statistics").titleFont(15).padding(.top, 6)
+                    Text("Statistics").eyebrow()
                     VStack(alignment: .leading, spacing: 8) {
                         UniFiDetailRow(label: "Uptime", value: UniFiFormat.duration(stats.uptimeSec))
                         UniFiDetailRow(label: "CPU", value: UniFiFormat.percent(stats.cpuUtilizationPct))
@@ -182,12 +270,14 @@ struct DeviceDetailSheet: View {
                         UniFiDetailRow(label: "Uplink RX", value: UniFiFormat.rate(stats.uplink?.rxRateBps))
                         UniFiDetailRow(label: "Last heartbeat", value: UniFiFormat.date(stats.lastHeartbeatAt))
                     }
+                    .panel()
                 }
             }
-            .padding(24)
+            .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: 520, height: 520)
+        .background(Color.page)
+        .frame(width: 520, height: 560)
         .task { await load() }
     }
 
@@ -220,19 +310,41 @@ struct UniFiClientsScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            UniFiFilterField(text: $query, placeholder: "Filter clients by name, type, IP or MAC")
+            SearchBox(text: $query, hint: "Filter clients")
             ForEach(filtered) { client in
-                Button { selected = client } label: {
-                    UniFiRow(
-                        title: client.name ?? client.macAddress ?? client.id,
-                        subtitle: [client.type, client.ipAddress, client.macAddress].compactMap { $0 }
-                            .joined(separator: " · "))
-                }
-                .buttonStyle(.plain)
+                Button { selected = client } label: { UniFiClientRow(client: client) }
+                    .buttonStyle(.plain)
             }
             if filtered.isEmpty { Text("No clients match the filter.").smallText() }
         }
         .sheet(item: $selected) { client in ClientDetailSheet(store: store, client: client) }
+    }
+}
+
+struct UniFiClientRow: View {
+    let client: UniFiClientInfo
+
+    private var symbol: String {
+        switch client.type {
+        case "WIRELESS": return "wifi"
+        case "WIRED": return "cable.connector"
+        case "TELEPORT": return "lock.shield"
+        default: return "laptopcomputer"
+        }
+    }
+
+    var body: some View {
+        RowHover {
+            HStack(spacing: 12) {
+                IconBox(name: symbol, tint: .ice, size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(client.name ?? client.macAddress ?? client.id).titleFont(13)
+                    Text([client.type, client.ipAddress, client.macAddress].compactMap { $0 }.joined(separator: " · "))
+                        .smallText()
+                }
+                Spacer(minLength: 8)
+            }
+        }
     }
 }
 
@@ -246,21 +358,29 @@ struct ClientDetailSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(shown.name ?? shown.macAddress ?? "Client").titleFont(20)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    IconBox(name: "laptopcomputer", tint: .ice, size: 42)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(shown.name ?? shown.macAddress ?? "Client")
+                            .font(Brand.display(20, .bold)).foregroundStyle(Color.ink)
+                        Text(shown.type ?? "").smallText()
+                    }
+                }
                 VStack(alignment: .leading, spacing: 8) {
-                    UniFiDetailRow(label: "Type", value: shown.type ?? "—")
                     UniFiDetailRow(label: "IP address", value: shown.ipAddress ?? "—")
                     UniFiDetailRow(label: "MAC address", value: shown.macAddress ?? "—")
                     UniFiDetailRow(label: "Connected at", value: UniFiFormat.date(shown.connectedAt))
                     UniFiDetailRow(label: "Uplink device", value: shown.uplinkDeviceId ?? "—")
                     UniFiDetailRow(label: "Client ID", value: shown.clientID ?? "— (Teleport peer)")
                 }
+                .panel()
             }
-            .padding(24)
+            .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: 480, height: 340)
+        .background(Color.page)
+        .frame(width: 480, height: 360)
         .task {
             if let found = try? await store.clientDetail(client) { detail = found }
         }
@@ -273,28 +393,50 @@ struct UniFiNetworksScreen: View {
     var store: UniFiStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Networks").titleFont(15)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Networks").eyebrow()
             ForEach(store.networks) { network in
-                UniFiRow(
-                    title: network.name,
-                    subtitle: [
-                        "VLAN \(network.vlanId.map(String.init) ?? "—")", network.management,
-                        network.isDefault == true ? "default" : nil,
-                    ]
-                    .compactMap { $0 }.joined(separator: " · "),
-                    badge: network.enabled == false ? "disabled" : nil)
+                RowHover {
+                    HStack(spacing: 12) {
+                        IconBox(name: "lan", tint: .accent, size: 32)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(network.name).titleFont(13)
+                            Text(
+                                [
+                                    "VLAN \(network.vlanId.map(String.init) ?? "—")", network.management,
+                                    network.isDefault == true ? "default" : nil,
+                                ].compactMap { $0 }.joined(separator: " · ")
+                            ).smallText()
+                        }
+                        Spacer(minLength: 8)
+                        Badge(
+                            title: network.enabled == false ? "disabled" : "enabled",
+                            tone: network.enabled == false ? .dim : .lime)
+                    }
+                }
             }
-            Text("Wi-Fi").titleFont(15).padding(.top, 8)
+            Text("Wi-Fi").eyebrow().padding(.top, 8)
             ForEach(store.wifi) { broadcast in
-                UniFiRow(
-                    title: broadcast.name,
-                    subtitle: [
-                        broadcast.type, broadcast.securityConfiguration?.type,
-                        broadcast.broadcastingFrequenciesGHz.map { $0.map { "\($0) GHz" }.joined(separator: ", ") },
-                    ]
-                    .compactMap { $0 }.joined(separator: " · "),
-                    badge: broadcast.enabled == false ? "disabled" : nil)
+                RowHover {
+                    HStack(spacing: 12) {
+                        IconBox(name: "wifi", tint: broadcast.enabled == false ? .dim : .accent, size: 32)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(broadcast.name).titleFont(13)
+                            Text(
+                                [
+                                    broadcast.type, broadcast.securityConfiguration?.type,
+                                    broadcast.broadcastingFrequenciesGHz.map {
+                                        $0.map { "\($0) GHz" }.joined(separator: ", ")
+                                    },
+                                ].compactMap { $0 }.joined(separator: " · ")
+                            ).smallText()
+                        }
+                        Spacer(minLength: 8)
+                        Badge(
+                            title: broadcast.enabled == false ? "disabled" : "enabled",
+                            tone: broadcast.enabled == false ? .dim : .lime)
+                    }
+                }
             }
         }
     }
@@ -306,25 +448,50 @@ struct UniFiFirewallScreen: View {
     var store: UniFiStore
     @State private var selected: UniFiFirewallPolicy?
 
+    private func zoneName(_ id: String?) -> String {
+        guard let id else { return "Any" }
+        return store.zones.first { $0.id == id }?.name ?? "—"
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Policies").titleFont(15)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Policies").eyebrow()
             ForEach(store.policiesByIndex) { policy in
                 Button { selected = policy } label: {
-                    UniFiRow(
-                        title: policy.name,
-                        subtitle: ["Rule \(policy.index)", policy.action.type ?? "—", policy.isUserDefined ? nil : "managed"]
-                            .compactMap { $0 }.joined(separator: " · "),
-                        badge: policy.enabled ? "enabled" : "disabled",
-                        badgeTint: policy.enabled ? .lime : .dim)
+                    RowHover {
+                        HStack(spacing: 12) {
+                            IconBox(
+                                name: "shield.lefthalf.filled",
+                                tint: policy.action.type == "BLOCK" ? .coral : .lime, size: 32)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(policy.name).titleFont(13)
+                                Text(
+                                    "\(policy.index) · \(zoneName(policy.source?.zoneId)) → \(zoneName(policy.destination?.zoneId))"
+                                ).smallText()
+                            }
+                            Spacer(minLength: 8)
+                            Badge(
+                                title: policy.action.type ?? "—",
+                                tone: policy.action.type == "BLOCK" ? .coral : .lime)
+                            Badge(title: policy.enabled ? "on" : "off", tone: policy.enabled ? .lime : .dim)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
             }
-            Text("Zones").titleFont(15).padding(.top, 8)
+            Text("Zones").eyebrow().padding(.top, 8)
             ForEach(store.zones) { zone in
-                UniFiRow(
-                    title: zone.name,
-                    subtitle: zone.networkIds.count == 1 ? "1 network" : "\(zone.networkIds.count) networks")
+                RowHover {
+                    HStack(spacing: 12) {
+                        IconBox(name: "square.stack.3d.up", tint: .ice, size: 32)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(zone.name).titleFont(13)
+                            Text(zone.networkIds.count == 1 ? "1 network" : "\(zone.networkIds.count) networks")
+                                .smallText()
+                        }
+                        Spacer(minLength: 8)
+                    }
+                }
             }
         }
         .sheet(item: $selected) { policy in PolicyDetailSheet(store: store, policy: policy) }
@@ -341,57 +508,66 @@ struct PolicyDetailSheet: View {
     private var live: UniFiFirewallPolicy { store.policies.first { $0.id == policy.id } ?? policy }
 
     private func zoneName(_ id: String?) -> String {
-        guard let id else { return "—" }
+        guard let id else { return "Any" }
         return store.zones.first { $0.id == id }?.name ?? id
     }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(live.name).titleFont(20)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    IconBox(
+                        name: "shield.lefthalf.filled", tint: live.action.type == "BLOCK" ? .coral : .lime, size: 42)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(live.name).font(Brand.display(20, .bold)).foregroundStyle(Color.ink)
+                        Text("\(live.action.type ?? "—") · Rule \(live.index)").smallText()
+                    }
+                }
                 VStack(alignment: .leading, spacing: 8) {
-                    UniFiDetailRow(label: "Index", value: "\(live.index)")
-                    UniFiDetailRow(label: "Action", value: live.action.type ?? "—")
                     UniFiDetailRow(label: "Source zone", value: zoneName(live.source?.zoneId))
                     UniFiDetailRow(label: "Destination zone", value: zoneName(live.destination?.zoneId))
                     UniFiDetailRow(label: "Origin", value: live.metadata?.origin ?? "—")
                 }
-                Divider()
-                Toggle(
-                    "Enabled",
-                    isOn: Binding(
-                        get: { live.enabled },
-                        set: { on in
-                            if live.isUserDefined {
-                                pendingEnable = on
-                            } else {
-                                Task { await store.setPolicyEnabled(live, enabled: on) }
-                            }
-                        })
-                )
-                .toggleStyle(.switch)
-                .disabled(!live.isUserDefined || store.writing)
-                if !live.isUserDefined {
-                    Text("Managed by UniFi — the API does not allow changing system-defined or derived policies.")
-                        .smallText()
+                .panel()
+                VStack(alignment: .leading, spacing: 12) {
+                    Toggle(
+                        "Enabled",
+                        isOn: Binding(
+                            get: { live.enabled },
+                            set: { on in
+                                if live.isUserDefined {
+                                    pendingEnable = on
+                                } else {
+                                    Task { await store.setPolicyEnabled(live, enabled: on) }
+                                }
+                            })
+                    )
+                    .toggleStyle(.switch)
+                    .disabled(!live.isUserDefined || store.writing)
+                    if !live.isUserDefined {
+                        Text("Managed by UniFi — the API does not allow changing system-defined or derived policies.")
+                            .smallText()
+                    }
+                    Toggle(
+                        "Logging",
+                        isOn: Binding(
+                            get: { live.loggingEnabled ?? false },
+                            set: { on in Task { await store.setPolicyLogging(live, enabled: on) } })
+                    )
+                    .toggleStyle(.switch)
+                    .disabled(!live.isConfigurable || store.writing)
                 }
-                Toggle(
-                    "Logging",
-                    isOn: Binding(
-                        get: { live.loggingEnabled ?? false },
-                        set: { on in Task { await store.setPolicyLogging(live, enabled: on) } })
-                )
-                .toggleStyle(.switch)
-                .disabled(!live.isConfigurable || store.writing)
+                .panel()
                 if store.writing { ProgressView().controlSize(.small) }
                 if let writeError = store.writeError {
                     Text(writeError).font(.ui(12)).foregroundStyle(Color.coral)
                 }
             }
-            .padding(24)
+            .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: 520, height: 460)
+        .background(Color.page)
+        .frame(width: 520, height: 520)
         .confirmationDialog(
             pendingEnable == true ? "Enable this policy?" : "Disable this policy?",
             isPresented: Binding(get: { pendingEnable != nil }, set: { if !$0 { pendingEnable = nil } }),
@@ -419,11 +595,20 @@ struct UniFiAssistantScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Text("Assistant").titleFont(15)
-                Text(AISettings.load().model).smallText()
+            HStack(spacing: 8) {
+                Label(AISettings.load().model, systemImage: "cpu").smallText()
                 Spacer()
                 Button("Model settings…") { showSettings = true }.buttonStyle(Quiet())
+            }
+            if assistant.turns.isEmpty {
+                EmptyCard(
+                    image: "sparkles", title: "Ask about your network",
+                    hint:
+                        "Describe a change (\"block the guest network from reaching the internet\") or ask a question. The model proposes; nothing is sent to the console until you press Apply."
+                )
+            }
+            ForEach(assistant.turns) { turn in
+                UniFiAssistantTurn(turn: turn, store: store, assistant: assistant)
             }
             HStack(spacing: 8) {
                 TextField("Ask about your network, or describe a change…", text: $draft)
@@ -433,20 +618,12 @@ struct UniFiAssistantScreen: View {
                     .buttonStyle(Primary())
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || assistant.sending)
             }
+            .padding(.top, 4)
             if assistant.sending {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text("Thinking…").smallText()
                 }
-            }
-            if assistant.turns.isEmpty {
-                Text(
-                    "Ask a question, or describe a change. uSentry asks the model for a proposal; nothing is sent to the console until you press Apply."
-                )
-                .smallText()
-            }
-            ForEach(assistant.turns) { turn in
-                UniFiAssistantTurn(turn: turn, store: store, assistant: assistant)
             }
         }
         .sheet(isPresented: $showSettings) { AISettingsSheet() }
@@ -465,22 +642,35 @@ struct UniFiAssistantTurn: View {
     var assistant: AIAssistant
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(turn.prompt).titleFont(13)
-            if !turn.reply.isEmpty { Text(turn.reply).font(.ui(13)).foregroundStyle(Color.ink) }
-            if let error = turn.error { Text(error).font(.ui(12)).foregroundStyle(Color.coral) }
-            if let action = turn.action, !turn.applied, !turn.dismissed {
-                proposal(action)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Spacer()
+                Text(turn.prompt)
+                    .font(.ui(13)).foregroundStyle(Color.ink)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Brand.teal.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
-            if turn.applied { Text("Applied").font(.ui(12)).foregroundStyle(Color.lime) }
+            HStack(alignment: .top, spacing: 10) {
+                IconBox(name: "sparkles", tint: .accent, size: 30)
+                VStack(alignment: .leading, spacing: 8) {
+                    if !turn.reply.isEmpty {
+                        Text(turn.reply).font(.ui(13)).foregroundStyle(Color.ink)
+                    }
+                    if let error = turn.error { Text(error).font(.ui(12)).foregroundStyle(Color.coral) }
+                    if let action = turn.action, !turn.applied, !turn.dismissed {
+                        proposal(action)
+                    }
+                    if turn.applied {
+                        Badge(title: "Applied", tone: .lime, icon: "checkmark")
+                    }
+                }
+                Spacer(minLength: 0)
+            }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .panel(10, radius: 14)
     }
 
     @ViewBuilder private func proposal(_ action: AIAction) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title(action)).titleFont(13)
             Text(detail(action)).smallText()
             HStack(spacing: 8) {
@@ -490,9 +680,12 @@ struct UniFiAssistantTurn: View {
                 Button("Dismiss") { assistant.dismiss(turn.id) }.buttonStyle(Quiet())
             }
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Brand.slate.opacity(0.5)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Brand.slate.opacity(0.45)))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Brand.teal.opacity(0.25))
+        )
     }
 
     private func title(_ action: AIAction) -> String {
@@ -526,25 +719,17 @@ struct AISettingsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Model").titleFont(18)
+            Text("Model").font(Brand.display(20, .bold)).foregroundStyle(Color.ink)
             Text(
                 "Any OpenAI-compatible endpoint: Ollama on this Mac (http://127.0.0.1:11434), another machine on your network, or a cloud API (key required)."
             )
             .smallText()
-            Grid(alignment: .leading, verticalSpacing: 10) {
-                GridRow {
-                    Text("Endpoint")
-                    TextField("http://127.0.0.1:11434", text: $endpoint).inputStyle()
-                }
-                GridRow {
-                    Text("Model")
-                    TextField("qwen3:4b", text: $model).inputStyle()
-                }
-                GridRow {
-                    Text("API key")
-                    SecureField("not needed for local models", text: $key).inputStyle()
-                }
+            VStack(alignment: .leading, spacing: 10) {
+                UniFiField(label: "Endpoint") { TextField("http://127.0.0.1:11434", text: $endpoint) }
+                UniFiField(label: "Model") { TextField("qwen3:4b", text: $model) }
+                UniFiField(label: "API key") { SecureField("not needed for local models", text: $key) }
             }
+            .panel()
             HStack(spacing: 10) {
                 Button("Save") {
                     AISettings(endpoint: endpoint, model: model).save()
@@ -555,59 +740,25 @@ struct AISettingsSheet: View {
                 Button("Cancel") { dismiss() }.buttonStyle(Quiet())
             }
         }
-        .padding(24)
+        .padding(22)
+        .background(Color.page)
         .frame(width: 560)
     }
 }
 
-// MARK: - Bits
-
-struct UniFiCard<Content: View>: View {
-    let title: String
+struct UniFiField<Content: View>: View {
+    let label: String
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).smallText()
-            content
+        HStack(spacing: 12) {
+            Text(label).smallText().frame(width: 84, alignment: .leading)
+            content.inputStyle()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .panel()
     }
 }
 
-struct UniFiRow: View {
-    let title: String
-    var subtitle: String = ""
-    var badge: String?
-    var badgeTint: Color = .dim
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).titleFont(13)
-                if !subtitle.isEmpty { Text(subtitle).smallText() }
-            }
-            Spacer(minLength: 8)
-            if let badge {
-                Text(badge).font(.ui(12)).foregroundStyle(badgeTint)
-            }
-        }
-        .padding(.vertical, 9)
-        .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .panel(10, radius: 14)
-    }
-}
-
-struct UniFiFilterField: View {
-    @Binding var text: String
-    var placeholder: String
-
-    var body: some View {
-        TextField(placeholder, text: $text).inputStyle()
-    }
-}
+// MARK: - Bits
 
 struct UniFiDetailRow: View {
     let label: String

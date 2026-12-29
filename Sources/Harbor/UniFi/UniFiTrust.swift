@@ -15,8 +15,6 @@ enum UniFiTrust {
         case refuse
     }
 
-    static let service = "local.usentry.unifi.pins"
-
     /// SHA-256 of the leaf certificate, or nil when the chain is empty.
     static func digest(of trust: SecTrust) -> Data? {
         guard let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let leaf = chain.first else {
@@ -31,33 +29,44 @@ enum UniFiTrust {
         return stored == seen ? .accept : .refuse
     }
 
+    // Pins are not secrets: keep them in a 0600 file so an ad-hoc rebuild does not trigger a
+    // Keychain prompt for every new app signature.
+    private static var pinsFile: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("uSentry", isDirectory: true)
+            .appendingPathComponent("pins.json")
+    }
+
+    private static func loadPins() -> [String: String] {
+        guard let data = try? Data(contentsOf: pinsFile),
+            let map = try? JSONDecoder().decode([String: String].self, from: data)
+        else { return [:] }
+        return map
+    }
+
+    private static func savePins(_ map: [String: String]) {
+        let dir = pinsFile.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(
+            at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        guard let data = try? JSONEncoder().encode(map) else { return }
+        try? data.write(to: pinsFile, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: pinsFile.path)
+    }
+
     static func stored(host: String) -> Data? {
-        var q = query(host)
-        q[kSecReturnData as String] = true
-        var value: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess else { return nil }
-        return value as? Data
+        loadPins()[host.lowercased()].flatMap { Data(base64Encoded: $0) }
     }
 
     static func pin(_ digest: Data, host: String) {
-        let changes: [String: Any] = [
-            kSecValueData as String: digest,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-        ]
-        if SecItemUpdate(query(host) as CFDictionary, changes as CFDictionary) == errSecItemNotFound {
-            var q = query(host).merging(changes) { _, new in new }
-            SecItemAdd(q as CFDictionary, nil)
-        }
+        var map = loadPins()
+        map[host.lowercased()] = digest.base64EncodedString()
+        savePins(map)
     }
 
-    static func forget(host: String) { SecItemDelete(query(host) as CFDictionary) }
-
-    private static func query(_ host: String) -> [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: host.lowercased(),
-        ]
+    static func forget(host: String) {
+        var map = loadPins()
+        map.removeValue(forKey: host.lowercased())
+        savePins(map)
     }
 }
 
