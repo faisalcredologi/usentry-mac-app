@@ -173,11 +173,11 @@ struct UniFiFirewallScreen: View {
                     subtitle: ["Rule \(policy.index)", policy.action.type ?? "—"]
                         .compactMap { $0 }.joined(separator: " · "),
                     badge: policy.enabled ? "enabled" : "disabled",
-                    badgeTint: policy.enabled ? .accent : .dim)
+                    badgeTint: policy.enabled ? .lime : .dim)
             }
             Text("Zones").titleFont(15).padding(.top, 8)
             ForEach(store.zones) { zone in
-                UniFiRow(title: zone.name, subtitle: "\(zone.networkIds.count) networks")
+                UniFiRow(title: zone.name, subtitle: zone.networkIds.count == 1 ? "1 network" : "\(zone.networkIds.count) networks")
             }
         }
     }
@@ -213,7 +213,7 @@ struct UniFiRow: View {
             }
             Spacer(minLength: 8)
             if let badge {
-                Text(badge).smallText().foregroundStyle(badgeTint)
+                Text(badge).font(.ui(12)).foregroundStyle(badgeTint)
             }
         }
         .padding(.vertical, 9)

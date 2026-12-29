@@ -76,3 +76,13 @@ Fas approved all fixes; Aria implemented them in one pass (design review fixes a
 | P3 raw index | firewall rows now read "Rule 1 · allow" in the subtitle instead of "1. Name" |
 
 Verified: `swift build` Build complete; `swift test` 30 tests, 1 skipped (optional live), 0 failures — identical suite to `4ac93ca`. The render pass (badge color and dark theme on screen) is still open and needs a screenshot run.
+
+## Update — render pass with DeepSeek V4.1 Flash 1214 (vision)
+
+The rendered screens (light + dark: connect, devices, firewall, empty) were produced from the real SwiftUI views via an off-screen hosting window and read by a DeepSeek V4.1 Flash 1214 subagent. The pass found one real bug the source read had missed and confirmed the rest:
+
+- **Badge colour never rendered (fixed):** `UniFiRow` applied `.smallText()` (which sets `Color.dim`) and then `badgeTint`; the inner colour won, so ONLINE/OFFLINE and enabled/disabled all rendered the same grey. Now the badge is `Text(badge).font(.ui(12)).foregroundStyle(badgeTint)`. Vision re-check: ONLINE green / OFFLINE grey in both themes, readable, no defects.
+- **Firewall enabled/disabled were the same grey (fixed):** `enabled` used the accent colour, and the default accent is silver, so both states looked identical. Now `enabled` uses the same `lime` token as ONLINE. Re-checked: green vs grey, readable, no defects.
+- **"1 networks" (fixed):** zone subtitle now reads "1 network" when the count is one.
+- **Confirmed by vision:** connect screen copy reads correctly; EmptyCard shows "No data yet" + "Reload to fetch data from the console."; firewall rows read "Rule 1 · BLOCK", "Rule 2 · ALLOW"; no overlap, clipping or unreadable text in any of the 8 renders.
+- **Not a defect:** in the off-screen renders the glass Button styles (Primary/Quiet) draw without their glass material, so the buttons looked like plain text; that is an off-screen rendering limit, not the app. The real app draws glass natively.
