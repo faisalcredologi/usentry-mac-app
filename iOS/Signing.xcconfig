@@ -1,5 +1,0 @@
-// The ID of the app. Its widgets, app group and background check are named after it.
-APP_ID = com.miaailab.msense
-// Your own team and ID go in Local.xcconfig, which is never committed and wins over the line above.
-// Copy Local.xcconfig.example to Local.xcconfig and fill it in.
-#include? "Local.xcconfig"

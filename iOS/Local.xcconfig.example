@@ -1,4 +1,0 @@
-// Any ID that nobody else uses, for example with your own name. Apple gives each ID to one team only.
-APP_ID = com.yourname.msense
-// Your team ID, if you have one. Without this line, choose the team in Xcode under Signing & Capabilities.
-// DEVELOPMENT_TEAM = YOURTEAMID

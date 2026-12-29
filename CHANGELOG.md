@@ -1,47 +1,20 @@
 # Changelog
 
-## 1.1.0 - 28 December 2026
+## 0.1.0 — 28 December 2026
 
 ### Added
 
-- **The iPhone and iPad app is open source.** The full source is here, with everything the Mac app does. The README shows how to install it with Xcode. A free Apple Account is enough.
-- **Pairing.** Scan a code in Settings to bring your firewalls from the Mac to an iPhone or iPad, and to use the Claude, Gemini, ChatGPT or own model on your Mac from there.
-- **Widgets** for the Home Screen and Lock Screen, and **alerts** about your internet connection, services, new devices and OPNsense updates.
-- Layouts for iPhone, iPad and iPhone Duo.
+- **uSentry** — a fork of mSense 1.1.0 (MIT) for UniFi Network; bundle `local.usentry.unifi`, app `uSentry.app`.
+- **Read-only UniFi Network Integration API client** (`X-API-Key`, HTTPS, `offset`/`limit` pagination up to 200 per page).
+- **Screens:** Overview (site, WAN, devices online/total, clients, networks, Wi-Fi, firewall counts), Devices,
+  Clients, Networks & Wi-Fi, Firewall policies and zones.
+- **Connection screen:** console address, API key, **Test connection** (calls `v1/sites`), **Connect** — saved in the
+  Keychain (`local.usentry.unifi`).
+- Console address validation (`https://host[:port]`, no path).
+- `./build.sh` → `uSentry.app` (ad-hoc signed) and DMG build.
+- Docs: `docs/unifi-network-api-11.1.65-console.md` (console API docs) and `docs/unifi-network-api-v10.3.58-reference.md`.
 
-### Changed
+### Removed
 
-- The download is no longer registered with Apple. macOS asks you to allow it once in System Settings. The README shows how.
-- The Mac app and the iPhone and iPad app are now built from the same source.
-
-## 1.0.0 - 28 December 2026
-
-### Added
-
-- **A ready-made download.** A DMG for Apple silicon and Intel. You no longer need Xcode.
-- **Several firewalls.** Add as many as you like in Settings, give them names, and switch in the **Firewall** menu or at the bottom of the sidebar.
-- A privacy policy in Settings.
-
-### Fixed
-
-- Settings scroll when they are taller than the screen.
-- Changing the address no longer clears a key you just typed.
-
-## 27 December 2026
-
-### Added
-
-- **Ask AI remembers your conversations.** It opens on the last one, also after you quit the app.
-- A clock button lists earlier conversations. You can open them again, or delete one or all of them.
-- Changes you applied stay marked as done in earlier conversations.
-
-### Changed
-
-- The newest 100 conversations for each firewall are saved on your Mac only. **Forget firewall** deletes them too.
-- **Try again** replaces a failed question instead of repeating it.
-- Ask AI says whether ads are being blocked. If it can't read a page, it says why, for example because the API user has no privilege for it.
-
-## First release
-
-- mSense, a native Mac app for OPNsense: live overview, firewall rules, aliases, NAT, DNS, blocklists, services, VPN and updates.
-- Ask AI with your own Claude, Gemini or ChatGPT subscription, or your own model. It only suggests, and you review every change.
+- The OPNsense modules (Policy, Migration, Firmware, VPN, Network, Assistant, Touch, Link, Status), the old app views,
+  and the iPhone/iPad project.

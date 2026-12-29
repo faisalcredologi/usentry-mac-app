@@ -3,19 +3,21 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleExecutable</key>
-	<string>mSense</string>
+	<string>uSentry</string>
 	<key>CFBundleIconFile</key>
-	<string>mSense</string>
+	<string>uSentry</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.harbor.opnsense</string>
+	<string>local.usentry.unifi</string>
 	<key>CFBundleName</key>
-	<string>mSense</string>
+	<string>uSentry</string>
+	<key>CFBundleDisplayName</key>
+	<string>uSentry</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.0</string>
+	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>8</string>
+	<string>1</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>NSAppTransportSecurity</key>
@@ -23,11 +25,7 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_msense._tcp</string>
-	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>mSense connects to your OPNsense firewall for monitoring and the configuration changes you choose to apply. If you pair an iPhone or iPad, it also answers questions from it.</string>
+	<string>uSentry connects to your UniFi console to show your network read-only: sites, WAN, devices, clients, networks, Wi-Fi and firewall policies.</string>
 </dict>
 </plist>

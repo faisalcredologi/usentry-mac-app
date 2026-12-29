@@ -2,13 +2,13 @@
 set -eu
 cd "$(dirname "$0")"
 swift build -c release
-bundle=mSense.app
+bundle=uSentry.app
 app=$bundle/Contents
 mkdir -p "$app/MacOS" "$app/Resources"
-cp .build/release/Harbor "$app/MacOS/mSense.new"
-mv "$app/MacOS/mSense.new" "$app/MacOS/mSense"
+cp .build/release/Harbor "$app/MacOS/uSentry.new"
+mv "$app/MacOS/uSentry.new" "$app/MacOS/uSentry"
 cp Info.plist "$app/"
-if [[ -f mSense.icns ]]; then cp mSense.icns "$app/Resources/"; fi
+if [[ -f uSentry.icns ]]; then cp uSentry.icns "$app/Resources/"; fi
 # A stable certificate lets the Keychain remember "Always Allow" between builds.
 identity=$(security find-identity -v -p codesigning | awk '/Apple Development/ { print $2; exit }')
 codesign -s "${identity:--}" --force "$bundle"
