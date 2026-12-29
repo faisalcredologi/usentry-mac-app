@@ -38,4 +38,43 @@ final class UniFiLiveTests: XCTestCase {
         XCTAssertGreaterThan(store.onlineDevices, 0)
         if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
     }
+
+    @MainActor
+    func testDeviceDetailDecodes() async throws {
+        let (address, key) = try live()
+        let store = UniFiStore(client: try UniFiClient(address: address, key: key))
+        await store.load()
+        let device = try XCTUnwrap(store.devices.first)
+        let (detail, stats) = try await store.deviceDetail(device)
+        XCTAssertEqual(detail.id, device.id)
+        XCTAssertNotNil(detail.model)
+        XCTAssertNotNil(stats?.uptimeSec)
+        if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
+    }
+
+    /// PATCH the current logging value back — a real write that changes nothing.
+    @MainActor
+    func testLoggingNoOpPatch() async throws {
+        let (address, key) = try live()
+        let store = UniFiStore(client: try UniFiClient(address: address, key: key))
+        await store.load()
+        let policy = try XCTUnwrap(store.policies.first { $0.isConfigurable })
+        let ok = await store.setPolicyLogging(policy, enabled: policy.loggingEnabled ?? false)
+        XCTAssertTrue(ok, store.writeError ?? "")
+        if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
+    }
+
+    /// A system-defined policy must be refused locally, without sending a request.
+    @MainActor
+    func testManagedPolicyIsRefused() async throws {
+        let (address, key) = try live()
+        let store = UniFiStore(client: try UniFiClient(address: address, key: key))
+        await store.load()
+        if let policy = store.policies.first(where: { !$0.isUserDefined }) {
+            let ok = await store.setPolicyEnabled(policy, enabled: !policy.enabled)
+            XCTAssertFalse(ok)
+            XCTAssertTrue((store.writeError ?? "").contains("managed by UniFi"), store.writeError ?? "")
+        }
+        if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
+    }
 }

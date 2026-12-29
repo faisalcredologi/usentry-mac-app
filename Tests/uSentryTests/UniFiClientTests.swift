@@ -67,4 +67,35 @@ final class UniFiClientTests: XCTestCase {
             XCTAssertThrowsError(try UniFiClient.integrationBase(address), address)
         }
     }
+
+    func testPatchSendsJSONBodyAndMethod() async throws {
+        final class Seen: @unchecked Sendable { var request: URLRequest? }
+        let seen = Seen()
+        let client = UniFiClient(base: base, key: "K") { request in
+            seen.request = request
+            return answer(200, request)
+        }
+        _ = try await client.patch("v1/sites/s1/firewall/policies/p1", ["enabled": false])
+        XCTAssertEqual(seen.request?.httpMethod, "PATCH")
+        XCTAssertEqual(seen.request?.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let body = try XCTUnwrap(seen.request?.httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Bool])
+        XCTAssertEqual(json["enabled"], false)
+    }
+
+    func testErrorsIncludeServerDetail() async {
+        let client = UniFiClient(base: base, key: "K") { request in
+            (Data(#"{"code":"INVALID","message":"policy not found"}"#.utf8),
+             HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!)
+        }
+        do {
+            _ = try await client.patch("v1/sites/s1/firewall/policies/x", ["enabled": true])
+            XCTFail("Expected an error")
+        } catch let error as UniFiError {
+            XCTAssertTrue(error.message.contains("404"), error.message)
+            XCTAssertTrue(error.message.contains("policy not found"), error.message)
+        } catch {
+            XCTFail("Unexpected error \(error)")
+        }
+    }
 }

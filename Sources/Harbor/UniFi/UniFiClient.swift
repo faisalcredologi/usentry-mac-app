@@ -22,15 +22,44 @@ struct UniFiClient: Sendable {
     }
 
     func get(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
+        try await perform("GET", path, query: query)
+    }
+
+    /// GET and decode.
+    func value<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        try JSONDecoder().decode(T.self, from: try await get(path, query: query))
+    }
+
+    /// PATCH with a partial JSON object (for example `["enabled": false]`).
+    @discardableResult
+    func patch(_ path: String, _ fields: [String: Any]) async throws -> Data {
+        try await perform("PATCH", path, body: try JSONSerialization.data(withJSONObject: fields))
+    }
+
+    /// PUT with a complete JSON body. Raw data keeps every field of a round-tripped object.
+    @discardableResult
+    func put(_ path: String, _ body: Data) async throws -> Data {
+        try await perform("PUT", path, body: body)
+    }
+
+    @discardableResult
+    func perform(_ method: String, _ path: String, body: Data? = nil, query: [URLQueryItem] = []) async throws -> Data {
         var url = base.appending(path: path)
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(key, forHTTPHeaderField: "X-API-Key")
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         let (data, response) = try await send(request)
         guard (200..<300).contains(response.statusCode) else {
-            throw UniFiError(message: "UniFi returned HTTP \(response.statusCode) for \(path)")
+            let detail = String(data: data, encoding: .utf8)?.prefix(200) ?? ""
+            throw UniFiError(
+                message: "UniFi returned HTTP \(response.statusCode) for \(method) \(path)"
+                    + (detail.isEmpty ? "" : ": \(detail)"))
         }
         return data
     }

@@ -28,8 +28,9 @@ final class UniFiStoreTests: XCTestCase {
         "v1/sites/s1/networks": page(#"{"id":"n1","name":"LAN","vlanId":1,"default":true}"#, count: 1),
         "v1/sites/s1/wifi/broadcasts": page(#"{"id":"b1","name":"SSID","enabled":true}"#, count: 1),
         "v1/sites/s1/firewall/policies": page(
-            #"{"id":"p1","name":"Allow","index":2,"enabled":true,"action":{"type":"ALLOW"}},{"id":"p2","name":"Block","index":1,"enabled":false,"action":{"type":"BLOCK"}}"#,
+            #"{"id":"p1","name":"Allow","index":2,"enabled":true,"action":{"type":"ALLOW"},"metadata":{"origin":"USER_DEFINED","configurable":true}},{"id":"p2","name":"Block","index":1,"enabled":false,"action":{"type":"BLOCK"},"metadata":{"origin":"SYSTEM_DEFINED","configurable":true}}"#,
             count: 2),
+        "v1/sites/s1/firewall/policies/p1": #"{"id":"p1","name":"Allow","index":2,"enabled":true,"action":{"type":"ALLOW"},"metadata":{"origin":"USER_DEFINED","configurable":true}}"#,
         "v1/sites/s1/firewall/zones": page(#"{"id":"z1","name":"Internal","networkIds":["n1"]}"#, count: 1),
     ]
 
@@ -106,5 +107,69 @@ final class UniFiStoreTests: XCTestCase {
         XCTAssertTrue(store.clients.isEmpty)
         let message = store.error ?? ""
         XCTAssertTrue(message.contains("Clients"), message)
+    }
+
+    func testSetPolicyEnabledPutsFullObjectForUserDefined() async {
+        final class Log: @unchecked Sendable { var calls: [(String, String, String)] = [] }
+        let log = Log()
+        let table = fullTable
+        let client = UniFiClient(base: base, key: "K") { request in
+            let path = request.url!.path.replacingOccurrences(of: "/proxy/network/integration/", with: "")
+            let body = request.httpBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            log.calls.append((request.httpMethod ?? "", path, body))
+            return (Data((table[path] ?? "{}").utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let store = UniFiStore(client: client)
+        await store.load()
+        log.calls.removeAll()
+        let policy = try! XCTUnwrap(store.policies.first { $0.id == "p1" })
+        let ok = await store.setPolicyEnabled(policy, enabled: false)
+        XCTAssertTrue(ok, store.writeError ?? "")
+        let put = try! XCTUnwrap(log.calls.first { $0.0 == "PUT" })
+        XCTAssertEqual(put.1, "v1/sites/s1/firewall/policies/p1")
+        XCTAssertTrue(put.2.contains("\"enabled\":false"), put.2)
+        XCTAssertFalse(put.2.contains("\"id\":"), put.2)
+        XCTAssertFalse(put.2.contains("metadata"), put.2)
+        XCTAssertTrue(log.calls.contains { $0.0 == "GET" && $0.1 == "v1/sites" })
+    }
+
+    func testSetPolicyEnabledRefusesManagedPolicy() async {
+        final class Log: @unchecked Sendable { var count = 0 }
+        let log = Log()
+        let table = fullTable
+        let client = UniFiClient(base: base, key: "K") { request in
+            log.count += 1
+            let path = request.url!.path.replacingOccurrences(of: "/proxy/network/integration/", with: "")
+            return (Data((table[path] ?? "{}").utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let store = UniFiStore(client: client)
+        await store.load()
+        log.count = 0
+        let policy = try! XCTUnwrap(store.policies.first { $0.id == "p2" })
+        let ok = await store.setPolicyEnabled(policy, enabled: true)
+        XCTAssertFalse(ok)
+        XCTAssertTrue((store.writeError ?? "").contains("managed by UniFi"), store.writeError ?? "")
+        XCTAssertEqual(log.count, 0, "no request should be sent for a managed policy")
+    }
+
+    func testSetPolicyLoggingPatches() async {
+        final class Log: @unchecked Sendable { var calls: [(String, String, String)] = [] }
+        let log = Log()
+        let table = fullTable
+        let client = UniFiClient(base: base, key: "K") { request in
+            let path = request.url!.path.replacingOccurrences(of: "/proxy/network/integration/", with: "")
+            let body = request.httpBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            log.calls.append((request.httpMethod ?? "", path, body))
+            return (Data((table[path] ?? "{}").utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let store = UniFiStore(client: client)
+        await store.load()
+        log.calls.removeAll()
+        let policy = try! XCTUnwrap(store.policies.first { $0.id == "p1" })
+        let ok = await store.setPolicyLogging(policy, enabled: true)
+        XCTAssertTrue(ok, store.writeError ?? "")
+        XCTAssertEqual(log.calls.first?.0, "PATCH")
+        XCTAssertEqual(log.calls.first?.1, "v1/sites/s1/firewall/policies/p1")
+        XCTAssertTrue(log.calls.first?.2.contains("loggingEnabled") ?? false)
     }
 }

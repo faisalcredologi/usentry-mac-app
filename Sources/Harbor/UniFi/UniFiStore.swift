@@ -28,10 +28,78 @@ import Observation
     private(set) var refreshed: Date?
     private(set) var onlineDevices = 0
     private(set) var enabledPolicies = 0
+    private(set) var writing = false
+    private(set) var writeError: String?
 
     let client: UniFiClient
 
     init(client: UniFiClient) { self.client = client }
+
+    // MARK: - Details
+
+    /// Detail plus the latest statistics for a device.
+    func deviceDetail(_ device: UniFiDevice) async throws -> (UniFiDeviceDetail, UniFiDeviceStatistics?) {
+        guard let site else { throw UniFiError(message: "No site loaded.") }
+        let detail: UniFiDeviceDetail = try await client.value("v1/sites/\(site.id)/devices/\(device.id)")
+        let stats: UniFiDeviceStatistics? = try? await client.value(
+            "v1/sites/\(site.id)/devices/\(device.id)/statistics/latest")
+        return (detail, stats)
+    }
+
+    /// Detail for one client; falls back to the list entry if the console has no id for it (Teleport peers).
+    func clientDetail(_ clientInfo: UniFiClientInfo) async throws -> UniFiClientInfo {
+        guard let site, let id = clientInfo.clientID else { return clientInfo }
+        return try await client.value("v1/sites/\(site.id)/clients/\(id)")
+    }
+
+    // MARK: - Writes
+
+    /// Turns a firewall policy on or off. Only user-defined policies can be changed: the console refuses
+    /// PUT for system-defined and derived ones, so no request is sent for those.
+    @discardableResult
+    func setPolicyEnabled(_ policy: UniFiFirewallPolicy, enabled: Bool) async -> Bool {
+        guard let site else { return false }
+        guard policy.isUserDefined else {
+            writeError =
+                "Firewall policy: “\(policy.name)” is managed by UniFi and cannot be changed through the API."
+            return false
+        }
+        return await write("Firewall policy") {
+            let path = "v1/sites/\(site.id)/firewall/policies/\(policy.id)"
+            let raw = try await client.get(path)
+            guard var object = try JSONSerialization.jsonObject(with: raw) as? [String: Any] else {
+                throw UniFiError(message: "Unexpected policy response.")
+            }
+            // Read-only fields are refused in a PUT body.
+            for readOnly in ["id", "index", "metadata"] { object.removeValue(forKey: readOnly) }
+            object["enabled"] = enabled
+            _ = try await client.put(path, try JSONSerialization.data(withJSONObject: object))
+        }
+    }
+
+    /// Turns logging for a policy on or off (PATCH — accepted for configurable policies).
+    @discardableResult
+    func setPolicyLogging(_ policy: UniFiFirewallPolicy, enabled: Bool) async -> Bool {
+        guard let site else { return false }
+        return await write("Firewall logging") {
+            _ = try await client.patch(
+                "v1/sites/\(site.id)/firewall/policies/\(policy.id)", ["loggingEnabled": enabled])
+        }
+    }
+
+    private func write(_ name: String, _ body: () async throws -> Void) async -> Bool {
+        writing = true
+        writeError = nil
+        defer { writing = false }
+        do {
+            try await body()
+            await load()
+            return true
+        } catch {
+            writeError = name + ": " + error.localizedDescription
+            return false
+        }
+    }
 
     /// Loads the site and every read-only collection.
     /// Each section loads on its own: one bad response never blanks the others, and a failed

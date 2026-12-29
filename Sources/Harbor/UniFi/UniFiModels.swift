@@ -96,6 +96,10 @@ struct UniFiWiFiBroadcast: Decodable, Identifiable, Equatable {
 struct UniFiFirewallPolicy: Decodable, Identifiable, Equatable {
     struct Action: Decodable, Equatable { let type: String? }
     struct ZoneRef: Decodable, Equatable { let zoneId: String? }
+    struct Metadata: Decodable, Equatable {
+        let origin: String?
+        let configurable: Bool?
+    }
     let id: String
     let name: String
     let index: Int
@@ -105,10 +109,47 @@ struct UniFiFirewallPolicy: Decodable, Identifiable, Equatable {
     let destination: ZoneRef?
     let loggingEnabled: Bool?
     let reportFlowEnabled: Bool?
+    let metadata: Metadata?
+
+    /// Only policies a person made can be changed through the API; system-defined and derived ones are refused.
+    var isUserDefined: Bool { metadata?.origin == "USER_DEFINED" }
+    /// Whether logging and report-flow can be PATCHed.
+    var isConfigurable: Bool { metadata?.configurable == true }
 }
 
 struct UniFiFirewallZone: Decodable, Identifiable, Equatable {
     let id: String
     let name: String
     let networkIds: [String]
+}
+
+/// `GET /v1/sites/{siteId}/devices/{deviceId}` — the device list item carries a subset of these.
+struct UniFiDeviceDetail: Decodable, Equatable {
+    let id: String
+    let name: String?
+    let model: String?
+    let macAddress: String?
+    let ipAddress: String?
+    let state: String?
+    let firmwareVersion: String?
+    let firmwareUpdatable: Bool?
+    let adoptedAt: String?
+    let provisionedAt: String?
+    let supported: Bool?
+}
+
+/// `GET /v1/sites/{siteId}/devices/{deviceId}/statistics/latest`.
+struct UniFiDeviceStatistics: Decodable, Equatable {
+    struct Uplink: Decodable, Equatable {
+        let txRateBps: Int64?
+        let rxRateBps: Int64?
+    }
+    let uptimeSec: Int64?
+    let lastHeartbeatAt: String?
+    let cpuUtilizationPct: Double?
+    let memoryUtilizationPct: Double?
+    let loadAverage1Min: Double?
+    let loadAverage5Min: Double?
+    let loadAverage15Min: Double?
+    let uplink: Uplink?
 }
