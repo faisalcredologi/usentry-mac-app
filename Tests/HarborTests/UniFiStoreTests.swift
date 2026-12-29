@@ -1,0 +1,94 @@
+import XCTest
+
+@testable import Harbor
+
+private let base = URL(string: "https://192.168.1.1/proxy/network/integration")!
+
+private func page(_ items: String, count: Int? = nil, total: Int? = nil) -> String {
+    "{\"offset\":0,\"limit\":200,\"count\":\(count ?? 0),\"totalCount\":\(total ?? count ?? 0),\"data\":[\(items)]}"
+}
+
+private func stub(_ table: [String: String], status: Int = 200) -> UniFiClient {
+    UniFiClient(base: base, key: "K") { request in
+        let path = request.url!.path.replacingOccurrences(of: "/proxy/network/integration/", with: "")
+        let body = table[path] ?? "{}"
+        return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
+@MainActor
+final class UniFiStoreTests: XCTestCase {
+    private let fullTable: [String: String] = [
+        "v1/sites": page(#"{"id":"s1","name":"Default","internalReference":"default"}"#, count: 1),
+        "v1/sites/s1/wans": page(#"{"id":"w1","name":"WAN"}"#, count: 1),
+        "v1/sites/s1/devices": page(
+            #"{"id":"d1","name":"gateway","model":"UDMPRO","state":"ONLINE"},{"id":"d2","name":"ap","model":"U7","state":"OFFLINE"}"#,
+            count: 2),
+        "v1/sites/s1/clients": page(#"{"id":"c1","name":"laptop","type":"WIRED"}"#, count: 1),
+        "v1/sites/s1/networks": page(#"{"id":"n1","name":"LAN","vlanId":1,"default":true}"#, count: 1),
+        "v1/sites/s1/wifi/broadcasts": page(#"{"id":"b1","name":"SSID","enabled":true}"#, count: 1),
+        "v1/sites/s1/firewall/policies": page(
+            #"{"id":"p1","name":"Allow","index":1,"enabled":true,"action":{"type":"ALLOW"}}"#, count: 1),
+        "v1/sites/s1/firewall/zones": page(#"{"id":"z1","name":"Internal","networkIds":["n1"]}"#, count: 1),
+    ]
+
+    func testLoadPopulatesEveryCollection() async {
+        let store = UniFiStore(client: stub(fullTable))
+        await store.load()
+        XCTAssertNil(store.error)
+        XCTAssertFalse(store.loading)
+        XCTAssertEqual(store.site?.name, "Default")
+        XCTAssertEqual(store.wans.count, 1)
+        XCTAssertEqual(store.devices.count, 2)
+        XCTAssertEqual(store.onlineDevices, 1)
+        XCTAssertEqual(store.clients.count, 1)
+        XCTAssertEqual(store.networks.count, 1)
+        XCTAssertEqual(store.wifi.count, 1)
+        XCTAssertEqual(store.policies.count, 1)
+        XCTAssertEqual(store.enabledPolicies, 1)
+        XCTAssertEqual(store.zones.count, 1)
+        XCTAssertNotNil(store.refreshed)
+    }
+
+    func testErrorKeepsLastSnapshot() async {
+        final class Switch: @unchecked Sendable { var fails = false }
+        let toggle = Switch()
+        let table = fullTable
+        let client = UniFiClient(base: base, key: "K") { request in
+            if toggle.fails { return (Data(), HTTPURLResponse(url: request.url!, statusCode: 500, httpVersion: nil, headerFields: nil)!) }
+            let path = request.url!.path.replacingOccurrences(of: "/proxy/network/integration/", with: "")
+            return (Data((table[path] ?? "{}").utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let store = UniFiStore(client: client)
+        await store.load()
+        toggle.fails = true
+        await store.load()
+        XCTAssertNotNil(store.error)
+        XCTAssertEqual(store.devices.count, 2)
+    }
+
+    func testNoSiteIsAnError() async {
+        let store = UniFiStore(client: stub(["v1/sites": page("", count: 0)]))
+        await store.load()
+        XCTAssertNotNil(store.error)
+        XCTAssertNil(store.site)
+    }
+
+    func testGetAllFollowsOffsets() async throws {
+        final class Calls: @unchecked Sendable { var offsets: [String] = [] }
+        let calls = Calls()
+        let client = UniFiClient(base: base, key: "K") { request in
+            let comps = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!
+            let offset = comps.queryItems?.first(where: { $0.name == "offset" })?.value ?? "0"
+            calls.offsets.append(offset)
+            let body =
+                offset == "0"
+                ? "{\"offset\":0,\"limit\":200,\"count\":2,\"totalCount\":3,\"data\":[{\"id\":\"d1\",\"name\":\"a\",\"model\":\"m\"},{\"id\":\"d2\",\"name\":\"b\",\"model\":\"m\"}]}"
+                : "{\"offset\":2,\"limit\":200,\"count\":1,\"totalCount\":3,\"data\":[{\"id\":\"d3\",\"name\":\"c\",\"model\":\"m\"}]}"
+            return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let all: [UniFiDevice] = try await client.getAll("v1/sites/s1/devices")
+        XCTAssertEqual(all.map(\.id), ["d1", "d2", "d3"])
+        XCTAssertEqual(calls.offsets, ["0", "2"])
+    }
+}

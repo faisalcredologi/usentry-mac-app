@@ -82,3 +82,24 @@ extension UniFiClient {
         return url
     }
 }
+
+extension UniFiClient {
+    /// Follows `offset`/`limit` (max 200) until `totalCount` is reached.
+    func getAll<T: Decodable>(_ path: String) async throws -> [T] {
+        var items: [T] = []
+        var offset = 0
+        while true {
+            let data = try await get(
+                path,
+                query: [
+                    URLQueryItem(name: "limit", value: "200"),
+                    URLQueryItem(name: "offset", value: String(offset)),
+                ])
+            let page = try JSONDecoder().decode(UniFiPage<T>.self, from: data)
+            items.append(contentsOf: page.data)
+            offset += page.data.count
+            if page.data.isEmpty || offset >= (page.totalCount ?? items.count) { break }
+        }
+        return items
+    }
+}
