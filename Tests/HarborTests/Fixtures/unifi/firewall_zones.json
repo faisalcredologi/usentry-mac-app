@@ -1,0 +1,68 @@
+{
+ "offset": 0,
+ "limit": 25,
+ "count": 6,
+ "totalCount": 6,
+ "data": [
+  {
+   "id": "8743dcb9-f6c8-44a5-9257-2a467b450830",
+   "name": "zone-1",
+   "networkIds": [],
+   "metadata": {
+    "origin": "SYSTEM_DEFINED",
+    "configurable": false
+   }
+  },
+  {
+   "id": "b10a65a7-d6e7-4564-8188-abc22b4a926b",
+   "name": "zone-2",
+   "networkIds": [],
+   "metadata": {
+    "origin": "SYSTEM_DEFINED",
+    "configurable": true
+   }
+  },
+  {
+   "id": "29af1876-9424-4ca0-90ce-d19fb6ca460f",
+   "name": "zone-3",
+   "networkIds": [],
+   "metadata": {
+    "origin": "SYSTEM_DEFINED",
+    "configurable": false
+   }
+  },
+  {
+   "id": "2e25ac92-47af-4c2e-91d1-08707818cd4e",
+   "name": "zone-4",
+   "networkIds": [
+    "1be3192b-8f41-4288-96be-e73fab9a4452",
+    "542f8450-2eb8-4ba7-8185-88aeb1ab7ffd"
+   ],
+   "metadata": {
+    "origin": "SYSTEM_DEFINED",
+    "configurable": true
+   }
+  },
+  {
+   "id": "69686781-d26a-44a3-ba0c-1cab7d217d5a",
+   "name": "zone-5",
+   "networkIds": [
+    "eaa28766-4838-43ca-ae95-0520d1305149",
+    "d70d6743-f9cc-4462-ac5f-943b81767665"
+   ],
+   "metadata": {
+    "origin": "SYSTEM_DEFINED",
+    "configurable": false
+   }
+  },
+  {
+   "id": "75b4b7be-1cb9-4bfd-8b6d-3359f0a053dd",
+   "name": "zone-6",
+   "networkIds": [],
+   "metadata": {
+    "origin": "SYSTEM_DEFINED",
+    "configurable": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "offset": 0,
+ "limit": 25,
+ "count": 2,
+ "totalCount": 2,
+ "data": [
+  {
+   "id": "eaa28766-4838-43ca-ae95-0520d1305149",
+   "name": "item-29"
+  },
+  {
+   "id": "d70d6743-f9cc-4462-ac5f-943b81767665",
+   "name": "item-30"
+  }
+ ]
+}

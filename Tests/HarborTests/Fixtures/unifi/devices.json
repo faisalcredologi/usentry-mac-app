@@ -1,0 +1,280 @@
+{
+ "offset": 0,
+ "limit": 25,
+ "count": 16,
+ "totalCount": 16,
+ "data": [
+  {
+   "id": "d655b5e1-2378-37e8-8924-7f27948ffa08",
+   "macAddress": "02:00:00:00:00:1a",
+   "ipAddress": "198.51.100.26",
+   "name": "device-1",
+   "model": "USW Flex Mini",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "2.1.6",
+   "firmwareUpdatable": false,
+   "features": [
+    "switching"
+   ],
+   "interfaces": [
+    "ports"
+   ]
+  },
+  {
+   "id": "37c71f8f-55eb-3882-9d35-a649bc45e0e4",
+   "macAddress": "02:00:00:00:00:1b",
+   "ipAddress": "198.51.100.27",
+   "name": "device-2",
+   "model": "USW-24-PoE",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "7.6.11",
+   "firmwareUpdatable": false,
+   "features": [
+    "switching"
+   ],
+   "interfaces": [
+    "ports"
+   ]
+  },
+  {
+   "id": "ac3fc262-34e7-3cd0-965a-f4610a19bca4",
+   "macAddress": "02:00:00:00:00:1c",
+   "ipAddress": "198.51.100.28",
+   "name": "device-3",
+   "model": "USW Flex Mini",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "2.1.6",
+   "firmwareUpdatable": false,
+   "features": [
+    "switching"
+   ],
+   "interfaces": [
+    "ports"
+   ]
+  },
+  {
+   "id": "8f1abe1d-a6ce-30e9-a886-fbaa1c40a39c",
+   "macAddress": "02:00:00:00:00:1d",
+   "ipAddress": "198.51.100.29",
+   "name": "device-4",
+   "model": "U7 Pro Outdoor",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  },
+  {
+   "id": "78fa310c-b330-3a49-b27e-36c606a4600f",
+   "macAddress": "02:00:00:00:00:1e",
+   "ipAddress": "198.51.100.30",
+   "name": "device-5",
+   "model": "U6 Pro",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  },
+  {
+   "id": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "macAddress": "02:00:00:00:00:1f",
+   "ipAddress": "198.51.100.31",
+   "name": "device-6",
+   "model": "USW-48-PoE",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "7.6.11",
+   "firmwareUpdatable": false,
+   "features": [
+    "switching"
+   ],
+   "interfaces": [
+    "ports"
+   ]
+  },
+  {
+   "id": "7fce4cc5-c6fc-32d8-9585-96e409ac5a1c",
+   "macAddress": "02:00:00:00:00:20",
+   "ipAddress": "198.51.100.32",
+   "name": "device-7",
+   "model": "U6 Extender",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  },
+  {
+   "id": "d4a172d4-ccc2-3585-baf5-059ff15a4a13",
+   "macAddress": "02:00:00:00:00:21",
+   "ipAddress": "198.51.100.33",
+   "name": "device-8",
+   "model": "U6 Pro",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  },
+  {
+   "id": "f140fed7-e35a-3ade-84c8-164cdd130c90",
+   "macAddress": "02:00:00:00:00:22",
+   "ipAddress": "198.51.100.34",
+   "name": "device-9",
+   "model": "U6 Pro",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  },
+  {
+   "id": "03e2cf82-355a-3d14-ae0b-da871702b9df",
+   "macAddress": "02:00:00:00:00:23",
+   "ipAddress": "198.51.100.35",
+   "name": "device-10",
+   "model": "USW Flex Mini",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "2.1.6",
+   "firmwareUpdatable": false,
+   "features": [
+    "switching"
+   ],
+   "interfaces": [
+    "ports"
+   ]
+  },
+  {
+   "id": "401bc5cf-e2f6-3a48-8fdf-0c0defcd43a6",
+   "macAddress": "02:00:00:00:00:24",
+   "ipAddress": "198.51.100.36",
+   "name": "device-11",
+   "model": "U6 Pro",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  },
+  {
+   "id": "d343f981-bd48-368c-9c1a-872326fb4710",
+   "macAddress": "02:00:00:00:00:25",
+   "ipAddress": "198.51.100.37",
+   "name": "device-12",
+   "model": "U6 Pro",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  },
+  {
+   "id": "4cca40f0-f8e7-3b97-b62a-94369beb7acc",
+   "macAddress": "02:00:00:00:00:26",
+   "ipAddress": "198.51.100.38",
+   "name": "device-13",
+   "model": "UDM Pro",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "6.0.19",
+   "firmwareUpdatable": false,
+   "features": [
+    "switching"
+   ],
+   "interfaces": [
+    "ports"
+   ]
+  },
+  {
+   "id": "1c5fa2b9-6665-3876-84a1-b4e86ba241f7",
+   "macAddress": "02:00:00:00:00:27",
+   "ipAddress": "198.51.100.39",
+   "name": "device-14",
+   "model": "U6 Pro",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  },
+  {
+   "id": "11b23f88-36cd-3319-a3e4-bb67fef62f73",
+   "macAddress": "02:00:00:00:00:28",
+   "ipAddress": "198.51.100.40",
+   "name": "device-15",
+   "model": "U6 Pro",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  },
+  {
+   "id": "827dcb9e-97a0-3ee4-92cb-f14b22bc4f1a",
+   "macAddress": "02:00:00:00:00:29",
+   "ipAddress": "198.51.100.41",
+   "name": "device-16",
+   "model": "U6 Pro",
+   "state": "ONLINE",
+   "supported": true,
+   "firmwareVersion": "8.8.16",
+   "firmwareUpdatable": false,
+   "features": [
+    "accessPoint"
+   ],
+   "interfaces": [
+    "radios"
+   ]
+  }
+ ]
+}

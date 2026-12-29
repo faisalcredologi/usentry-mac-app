@@ -1,0 +1,125 @@
+{
+ "offset": 0,
+ "limit": 25,
+ "count": 5,
+ "totalCount": 5,
+ "data": [
+  {
+   "type": "STANDARD",
+   "id": "cdc99f7f-ffd7-4e98-a91e-995d1be252a5",
+   "name": "item-31",
+   "enabled": true,
+   "metadata": {
+    "origin": "USER_DEFINED"
+   },
+   "network": {
+    "type": "SPECIFIC",
+    "networkId": "542f8450-2eb8-4ba7-8185-88aeb1ab7ffd"
+   },
+   "securityConfiguration": {
+    "type": "WPA2_PERSONAL"
+   },
+   "broadcastingDeviceFilter": {
+    "type": "DEVICE_TAGS",
+    "deviceTagIds": [
+     "71d9ac46-102a-4efc-bf6d-b41114095669"
+    ]
+   },
+   "broadcastingFrequenciesGHz": [
+    5,
+    2.4
+   ]
+  },
+  {
+   "type": "STANDARD",
+   "id": "3fb5828d-8956-47f5-932d-8612f1790185",
+   "name": "item-32",
+   "enabled": true,
+   "metadata": {
+    "origin": "USER_DEFINED"
+   },
+   "network": {
+    "type": "NATIVE"
+   },
+   "securityConfiguration": {
+    "type": "WPA2_WPA3_PERSONAL"
+   },
+   "broadcastingDeviceFilter": {
+    "type": "DEVICE_TAGS",
+    "deviceTagIds": [
+     "71d9ac46-102a-4efc-bf6d-b41114095669"
+    ]
+   },
+   "broadcastingFrequenciesGHz": [
+    2.4
+   ],
+   "hotspotConfiguration": {}
+  },
+  {
+   "type": "STANDARD",
+   "id": "61399264-bdbd-4ee0-97dc-2a2e2337d314",
+   "name": "item-33",
+   "enabled": true,
+   "metadata": {
+    "origin": "USER_DEFINED"
+   },
+   "network": {
+    "type": "NATIVE"
+   },
+   "securityConfiguration": {
+    "type": "WPA2_PERSONAL"
+   },
+   "broadcastingFrequenciesGHz": [
+    2.4
+   ]
+  },
+  {
+   "type": "STANDARD",
+   "id": "20319eb7-51f2-4988-b8fc-5880fe79ba99",
+   "name": "item-34",
+   "enabled": true,
+   "metadata": {
+    "origin": "USER_DEFINED"
+   },
+   "network": {
+    "type": "NATIVE"
+   },
+   "securityConfiguration": {
+    "type": "WPA2_PERSONAL"
+   },
+   "broadcastingDeviceFilter": {
+    "type": "DEVICE_TAGS",
+    "deviceTagIds": [
+     "71d9ac46-102a-4efc-bf6d-b41114095669"
+    ]
+   },
+   "broadcastingFrequenciesGHz": [
+    5
+   ]
+  },
+  {
+   "type": "STANDARD",
+   "id": "da1a62bc-54e5-4888-8c6e-f5dab42f6b74",
+   "name": "item-35",
+   "enabled": true,
+   "metadata": {
+    "origin": "USER_DEFINED"
+   },
+   "network": {
+    "type": "NATIVE"
+   },
+   "securityConfiguration": {
+    "type": "WPA2_PERSONAL"
+   },
+   "broadcastingDeviceFilter": {
+    "type": "DEVICE_TAGS",
+    "deviceTagIds": [
+     "71d9ac46-102a-4efc-bf6d-b41114095669"
+    ]
+   },
+   "broadcastingFrequenciesGHz": [
+    2.4
+   ]
+  }
+ ]
+}

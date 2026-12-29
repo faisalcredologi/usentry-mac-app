@@ -1,0 +1,308 @@
+{
+ "offset": 0,
+ "limit": 25,
+ "count": 25,
+ "totalCount": 120,
+ "data": [
+  {
+   "type": "WIRELESS",
+   "id": "dda50e99-b5d4-3f86-bac2-8a2486fb8d15",
+   "name": "item-1",
+   "connectedAt": "2026-12-07T00:45:26Z",
+   "ipAddress": "198.51.100.1",
+   "macAddress": "02:00:00:00:00:01",
+   "uplinkDeviceId": "8f1abe1d-a6ce-30e9-a886-fbaa1c40a39c",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRELESS",
+   "id": "16d96c63-58af-35d6-941b-db59dd636694",
+   "name": "item-2",
+   "connectedAt": "2026-12-07T00:45:29Z",
+   "ipAddress": "198.51.100.2",
+   "macAddress": "02:00:00:00:00:02",
+   "uplinkDeviceId": "78fa310c-b330-3a49-b27e-36c606a4600f",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRELESS",
+   "id": "2fb4d6e7-1295-3c05-bf7a-6458d7948fdf",
+   "name": "item-3",
+   "connectedAt": "2026-12-07T00:45:34Z",
+   "ipAddress": "198.51.100.3",
+   "macAddress": "02:00:00:00:00:03",
+   "uplinkDeviceId": "401bc5cf-e2f6-3a48-8fdf-0c0defcd43a6",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "169fe718-5eb4-3c2b-b710-6c9c22463a9d",
+   "name": "item-4",
+   "connectedAt": "2026-12-07T00:45:44Z",
+   "ipAddress": "198.51.100.4",
+   "macAddress": "02:00:00:00:00:04",
+   "uplinkDeviceId": "4cca40f0-f8e7-3b97-b62a-94369beb7acc",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "c859eade-7c04-33a5-9521-68b5c019cec0",
+   "name": "item-5",
+   "connectedAt": "2026-12-07T00:45:48Z",
+   "ipAddress": "198.51.100.5",
+   "macAddress": "02:00:00:00:00:05",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "67a2b52c-1dcf-38bb-b045-3f65c82fd398",
+   "name": "item-6",
+   "connectedAt": "2026-12-07T00:45:50Z",
+   "ipAddress": "198.51.100.6",
+   "macAddress": "02:00:00:00:00:06",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "aaf88006-a3e0-3b29-8c2d-9c12b11dcd2c",
+   "name": "item-7",
+   "connectedAt": "2026-12-07T00:45:51Z",
+   "ipAddress": "198.51.100.7",
+   "macAddress": "02:00:00:00:00:07",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "dd27e734-f28a-37fd-9620-978bc0c8f59c",
+   "name": "item-8",
+   "connectedAt": "2026-12-07T00:45:54Z",
+   "ipAddress": "198.51.100.8",
+   "macAddress": "02:00:00:00:00:08",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "4908977e-76eb-3922-9e54-f896a2ee29d1",
+   "name": "item-9",
+   "connectedAt": "2026-12-07T00:45:54Z",
+   "ipAddress": "198.51.100.9",
+   "macAddress": "02:00:00:00:00:09",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "e9f11caf-8d19-3b5e-8357-ded95ef274f7",
+   "name": "item-10",
+   "connectedAt": "2026-12-07T00:45:54Z",
+   "ipAddress": "198.51.100.10",
+   "macAddress": "02:00:00:00:00:0a",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "75a59680-7726-3cfc-b4ed-1b9df407d180",
+   "name": "item-11",
+   "connectedAt": "2026-12-07T00:48:28Z",
+   "ipAddress": "198.51.100.11",
+   "macAddress": "02:00:00:00:00:0b",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "b688897f-9f16-3e86-bd0e-b2aac3a3dc90",
+   "name": "item-12",
+   "connectedAt": "2026-12-07T00:48:28Z",
+   "ipAddress": "198.51.100.12",
+   "macAddress": "02:00:00:00:00:0c",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "0cfed74e-02c5-35d7-816a-dc094f2d9ca1",
+   "name": "item-13",
+   "connectedAt": "2026-12-07T00:48:29Z",
+   "ipAddress": "198.51.100.13",
+   "macAddress": "02:00:00:00:00:0d",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "e8cb038e-98a0-369d-8556-133b855a2045",
+   "name": "item-14",
+   "connectedAt": "2026-12-07T00:48:30Z",
+   "ipAddress": "198.51.100.14",
+   "macAddress": "02:00:00:00:00:0e",
+   "uplinkDeviceId": "37c71f8f-55eb-3882-9d35-a649bc45e0e4",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "ab61e986-4f13-39f3-9bce-c2e0cd756556",
+   "name": "item-15",
+   "connectedAt": "2026-12-07T00:48:31Z",
+   "ipAddress": "198.51.100.15",
+   "macAddress": "02:00:00:00:00:0f",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "32047574-f699-314c-94a3-66d7dbec68d1",
+   "name": "item-16",
+   "connectedAt": "2026-12-07T00:48:38Z",
+   "ipAddress": "198.51.100.16",
+   "macAddress": "02:00:00:00:00:10",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "e2689339-3e22-3c72-a385-d861658feac7",
+   "name": "item-17",
+   "connectedAt": "2026-12-07T00:48:44Z",
+   "ipAddress": "198.51.100.17",
+   "macAddress": "02:00:00:00:00:11",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "c47897f4-f096-312e-a088-754bdd0f6e4b",
+   "name": "item-18",
+   "connectedAt": "2026-12-07T00:48:45Z",
+   "ipAddress": "198.51.100.18",
+   "macAddress": "02:00:00:00:00:12",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "63600a52-641f-3bee-88ef-cd68d289622f",
+   "name": "item-19",
+   "connectedAt": "2026-12-07T00:48:48Z",
+   "ipAddress": "198.51.100.19",
+   "macAddress": "02:00:00:00:00:13",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "06d052c1-b53a-3309-9c17-22157892fbfa",
+   "name": "item-20",
+   "connectedAt": "2026-12-07T00:49:01Z",
+   "ipAddress": "198.51.100.20",
+   "macAddress": "02:00:00:00:00:14",
+   "uplinkDeviceId": "4a02d2ac-1632-3f74-ab40-1fa6efb8b910",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "eefe3c24-4871-329b-a820-f22bca994723",
+   "name": "item-21",
+   "connectedAt": "2026-12-07T00:49:09Z",
+   "ipAddress": "198.51.100.21",
+   "macAddress": "02:00:00:00:00:15",
+   "uplinkDeviceId": "37c71f8f-55eb-3882-9d35-a649bc45e0e4",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "fd8d8025-ad05-398b-9f93-03316813361b",
+   "name": "item-22",
+   "connectedAt": "2026-12-07T00:49:10Z",
+   "ipAddress": "198.51.100.22",
+   "macAddress": "02:00:00:00:00:16",
+   "uplinkDeviceId": "37c71f8f-55eb-3882-9d35-a649bc45e0e4",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "b9441db3-2536-3771-b304-50a3fdaecf15",
+   "name": "item-23",
+   "connectedAt": "2026-12-07T00:49:11Z",
+   "ipAddress": "198.51.100.23",
+   "macAddress": "02:00:00:00:00:17",
+   "uplinkDeviceId": "37c71f8f-55eb-3882-9d35-a649bc45e0e4",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "48dcdf20-e83a-3da7-8ee1-be0f89ca8d7d",
+   "name": "item-24",
+   "connectedAt": "2026-12-07T00:49:12Z",
+   "ipAddress": "198.51.100.24",
+   "macAddress": "02:00:00:00:00:18",
+   "uplinkDeviceId": "37c71f8f-55eb-3882-9d35-a649bc45e0e4",
+   "access": {
+    "type": "DEFAULT"
+   }
+  },
+  {
+   "type": "WIRED",
+   "id": "d58f777f-b773-3010-97ee-1e92b4f383bb",
+   "name": "item-25",
+   "connectedAt": "2026-12-07T00:49:12Z",
+   "ipAddress": "198.51.100.25",
+   "macAddress": "02:00:00:00:00:19",
+   "uplinkDeviceId": "37c71f8f-55eb-3882-9d35-a649bc45e0e4",
+   "access": {
+    "type": "DEFAULT"
+   }
+  }
+ ]
+}
