@@ -13,6 +13,17 @@ import SwiftUI
         .defaultSize(width: 1100, height: 760)
         .windowToolbarStyle(.unified)
         .commands {
+            CommandMenu("Network") {
+                Button("Search…") { session.showSearch = true }
+                    .keyboardShortcut("k", modifiers: .command)
+                    .disabled(session.store == nil)
+                Button("Ask AI") { session.tab = .assistant }
+                    .keyboardShortcut("j", modifiers: .command)
+                    .disabled(session.store == nil)
+                Button("New Rule…") { session.showNewRule = true }
+                    .keyboardShortcut("n", modifiers: .command)
+                    .disabled(session.store == nil)
+            }
             CommandMenu("Section") {
                 ForEach(Array(UniFiStore.Tab.allCases.enumerated()), id: \.element) { index, tab in
                     Button(tab.rawValue) { session.tab = tab }

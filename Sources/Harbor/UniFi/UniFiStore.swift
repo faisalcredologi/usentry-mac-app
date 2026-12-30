@@ -13,6 +13,7 @@ import Observation
         case dns = "DNS"
         case traffic = "Traffic Lists"
         case hotspot = "Hotspot"
+        case vpn = "VPN"
         case assistant = "Assistant"
         var id: String { rawValue }
 
@@ -27,6 +28,7 @@ import Observation
             case .dns: return "globe.badge.chevron.backward"
             case .traffic: return "square.stack.3d.down.right"
             case .hotspot: return "ticket"
+            case .vpn: return "lock.shield"
             case .assistant: return "sparkles"
             }
         }
@@ -42,6 +44,7 @@ import Observation
             case .dns: return "Local DNS policies"
             case .traffic: return "Reusable traffic matching lists"
             case .hotspot: return "Vouchers and guest devices"
+            case .vpn: return "VPN servers and site-to-site tunnels"
             case .assistant: return "Ask a model, review a change, apply it"
             }
         }
@@ -137,12 +140,12 @@ import Observation
     @discardableResult
     func createPolicy(
         name: String, actionType: String, sourceZoneId: String, destinationZoneId: String,
-        ipVersion: String = "IPV4_AND_IPV6", logging: Bool = false
+        ipVersion: String = "IPV4_AND_IPV6", logging: Bool = false, enabled: Bool = true
     ) async -> Bool {
         guard let site else { return false }
         return await write("New policy") {
             let body: [String: Any] = [
-                "enabled": true,
+                "enabled": enabled,
                 "name": name,
                 "action": ["type": actionType],
                 "source": ["zoneId": sourceZoneId],

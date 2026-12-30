@@ -74,7 +74,7 @@ enum AIProvider: String, Codable, CaseIterable, Identifiable {
     /// What the provider's subscription serves over OAuth (API-key models are rejected there).
     var oauthDefaultModel: String {
         switch self {
-        case .chatgpt: return "gpt-6-astra"
+        case .chatgpt: return "gpt-6.3-astra"
         case .claude: return "claude-haiku-4-5-20251001"
         case .gemini: return "gemini-2.5-flash"
         default: return defaultModel
@@ -655,7 +655,7 @@ enum AIResponseParser {
     }
 
     /// A compact description of the network the model can reason about. Never includes the API key.
-    private func context(_ store: UniFiStore) -> String {
+    func context(_ store: UniFiStore) -> String {
         var lines: [String] = []
         lines.append("NETWORK CONTEXT")
         lines.append("site: \(store.site?.name ?? "—")")

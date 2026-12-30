@@ -78,6 +78,24 @@ final class UniFiW4Tests: XCTestCase {
     }
 
     @MainActor
+    func testCreatePolicySendsEnabledFlag() async {
+        final class Log: @unchecked Sendable { var calls: [(String, String, String)] = [] }
+        let log = Log()
+        let table: [String: String] = [
+            "v1/sites": #"{"count":1,"data":[{"id":"s1","name":"Default"}]}"#
+        ]
+        let store = store(table) { log.calls.append(($0, $1, $2)) }
+        await store.load()
+        log.calls.removeAll()
+        let ok = await store.createPolicy(
+            name: "Block guest", actionType: "BLOCK", sourceZoneId: "z1", destinationZoneId: "z2", enabled: false)
+        XCTAssertTrue(ok, store.writeError ?? "")
+        let post = try! XCTUnwrap(log.calls.first { $0.0 == "POST" })
+        XCTAssertEqual(post.1, "v1/sites/s1/firewall/policies")
+        XCTAssertTrue(post.2.contains("\"enabled\":false"), post.2)
+    }
+
+    @MainActor
     func testAdoptDevicePostsMac() async {
         final class Log: @unchecked Sendable { var calls: [(String, String, String)] = [] }
         let log = Log()

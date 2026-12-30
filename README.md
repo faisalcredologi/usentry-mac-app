@@ -16,7 +16,11 @@ UniFi is a trademark of Ubiquiti Inc.
 - **Clients** — list with filter; tap a client for its detail.
 - **Networks & Wi-Fi** — names, VLANs, management, security, frequencies, enabled/disabled.
 - **Firewall** — policies by index and zones; tap a policy to see its zones and origin, toggle logging, and
-  enable/disable or delete user-defined policies.
+  enable/disable, duplicate or delete user-defined policies. **New rule** creates a policy (switched off
+  first, as mSense does).
+- **VPN** — VPN servers and site-to-site tunnels.
+- **Search (⌘K)**, **Ask AI (⌘J)**, **New Rule (⌘N)**, sections ⌘1–⌘0; **What the AI sees** shows the exact
+  context sent with a question.
 - **Assistant** — ask about your network or describe a change. An OpenAI-compatible model (Ollama on this Mac or
   on your LAN, or a cloud API) proposes the change; nothing is sent to the console until you press **Apply**.
 

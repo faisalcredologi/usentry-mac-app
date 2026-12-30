@@ -9,6 +9,9 @@ import SwiftUI
     private(set) var error: String?
     /// The selected section; owned here so menu-bar shortcuts (⌘1–⌘5) can reach it.
     var tab: UniFiStore.Tab = .overview
+    /// Global search (⌘K) and the New Rule sheet (⌘N), presented from the app view.
+    var showSearch = false
+    var showNewRule = false
 
     init() { restore() }
 
@@ -64,6 +67,8 @@ struct UniFiAppView: View {
         Group {
             if let store = session.store {
                 UniFiRootView(store: store, tab: $session.tab, assistant: assistant)
+                    .sheet(isPresented: $session.showSearch) { UniFiSearchSheet(store: store, session: session) }
+                    .sheet(isPresented: $session.showNewRule) { NewPolicySheet(store: store) }
                     .toolbar {
                         ToolbarItem {
                             Button("Disconnect") { session.disconnect() }

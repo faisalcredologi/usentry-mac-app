@@ -90,7 +90,7 @@ final class UniFiOAuthTests: XCTestCase {
         XCTAssertEqual(claude.model, "claude-haiku-4-5-20251001")
         let chatgpt = base.selecting(.chatgpt, hasCredential: true)
         XCTAssertEqual(chatgpt.authMode, .oauth)
-        XCTAssertEqual(chatgpt.model, "gpt-6-astra")
+        XCTAssertEqual(chatgpt.model, "gpt-6.3-astra")
         let keyed = base.selecting(.chatgpt, hasCredential: false)
         XCTAssertEqual(keyed.authMode, .apiKey)
         XCTAssertEqual(keyed.model, "gpt-4.1-mini")
@@ -102,7 +102,7 @@ final class UniFiOAuthTests: XCTestCase {
     func testAuthModeSwitchMovesTheDefaultModel() {
         let apiKey = AISettings(
             provider: .chatgpt, endpoint: AIProvider.chatgpt.endpoint, model: "gpt-4.1-mini", authMode: .apiKey)
-        XCTAssertEqual(apiKey.withAuthMode(.oauth).model, "gpt-6-astra")
+        XCTAssertEqual(apiKey.withAuthMode(.oauth).model, "gpt-6.3-astra")
         XCTAssertEqual(apiKey.withAuthMode(.oauth).authMode, .oauth)
         let custom = AISettings(
             provider: .chatgpt, endpoint: AIProvider.chatgpt.endpoint, model: "my-model", authMode: .apiKey)

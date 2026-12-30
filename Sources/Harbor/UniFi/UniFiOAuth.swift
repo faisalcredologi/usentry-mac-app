@@ -366,6 +366,21 @@ final class OAuthCallbackServer: @unchecked Sendable {
     }
 }
 
+/// Refreshes an OAuth credential with its refresh token and stores the new one.
+enum OAuthRefresh {
+    static func refresh(_ provider: AIProvider, credential: OAuthCredential) async -> OAuthCredential? {
+        guard let spec = provider.oauthSpec, let refreshToken = credential.refreshToken else { return nil }
+        var request = spec.refreshRequest(refreshToken)
+        request.timeoutInterval = 15
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+            ((response as? HTTPURLResponse)?.statusCode ?? 0) == 200,
+            let updated = try? OAuthTokenResponse.credential(from: data, provider: provider, previous: credential)
+        else { return nil }
+        AIKey.writeCredential(updated, provider)
+        return updated
+    }
+}
+
 // MARK: - Import from the provider CLIs already signed in on this Mac
 
 /// Imports tokens from the official CLI sign-ins (Codex CLI, Claude Code, Gemini CLI) when present.

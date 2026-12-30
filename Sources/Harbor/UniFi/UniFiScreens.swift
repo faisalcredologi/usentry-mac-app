@@ -38,6 +38,7 @@ struct UniFiRootView: View {
                 sidebarRow(.clients)
                 sidebarRow(.networks)
                 sidebarRow(.hotspot)
+                sidebarRow(.vpn)
             }
             Section("Security") {
                 sidebarRow(.firewall)
@@ -147,6 +148,7 @@ struct UniFiRootView: View {
         case .dns: UniFiDNSScreen(store: store)
         case .traffic: UniFiTrafficScreen(store: store)
         case .hotspot: UniFiHotspotScreen(store: store)
+        case .vpn: UniFiVPNScreen(store: store)
         case .assistant: UniFiAssistantScreen(store: store, assistant: assistant)
         }
     }
@@ -525,6 +527,7 @@ struct UniFiFirewallScreen: View {
     var store: UniFiStore
     @State private var query = ""
     @State private var selected: UniFiFirewallPolicy?
+    @State private var creating = false
 
     private func zoneName(_ id: String?) -> String {
         guard let id else { return "Any" }
@@ -545,7 +548,15 @@ struct UniFiFirewallScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SearchBox(text: $query, hint: "Filter policies by name, action or zone")
-            Text(filtered.count == store.policiesByIndex.count ? "Policies" : "Policies (\(filtered.count) of \(store.policiesByIndex.count))").eyebrow()
+            HStack {
+                Text(
+                    filtered.count == store.policiesByIndex.count
+                        ? "Policies" : "Policies (\(filtered.count) of \(store.policiesByIndex.count))"
+                ).eyebrow()
+                Spacer()
+                Button("New rule") { creating = true }.buttonStyle(Primary())
+                    .sheet(isPresented: $creating) { NewPolicySheet(store: store) }
+            }
             ForEach(filtered) { policy in
                 Button { selected = policy } label: {
                     RowHover {
@@ -595,6 +606,7 @@ struct PolicyDetailSheet: View {
     var store: UniFiStore
     let policy: UniFiFirewallPolicy
     @State private var pendingEnable: Bool?
+    @State private var duplicating = false
 
     private var live: UniFiFirewallPolicy { store.policies.first { $0.id == policy.id } ?? policy }
 
@@ -649,6 +661,8 @@ struct PolicyDetailSheet: View {
                     .disabled(!live.isConfigurable || store.writing)
                 }
                 .panel()
+                Button("Duplicate…") { duplicating = true }.buttonStyle(Quiet())
+                    .sheet(isPresented: $duplicating) { NewPolicySheet(store: store, template: live) }
                 if store.writing { ProgressView().controlSize(.small) }
                 if let writeError = store.writeError {
                     Text(writeError).font(.ui(12)).foregroundStyle(Color.coral)
@@ -757,6 +771,22 @@ struct UniFiHotspotScreen: View {
     }
 }
 
+struct UniFiVPNScreen: View {
+    var store: UniFiStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            UniFiRecordList(
+                icon: "lock.shield", title: "VPN servers", records: store.vpnServers,
+                emptyTitle: "No VPN servers",
+                emptyHint: "VPN servers created on the console (WireGuard, L2TP, OpenVPN) appear here.")
+            UniFiRecordList(
+                icon: "arrow.left.arrow.right.circle", title: "Site-to-site tunnels", records: store.vpnTunnels,
+                emptyTitle: "No site-to-site tunnels", emptyHint: "Site-to-site VPN tunnels appear here.")
+        }
+    }
+}
+
 // MARK: - Assistant
 
 struct UniFiAssistantScreen: View {
@@ -764,6 +794,7 @@ struct UniFiAssistantScreen: View {
     var assistant: AIAssistant
     @State private var draft = ""
     @State private var showSettings = false
+    @State private var showContext = false
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSend: Bool { !trimmed.isEmpty && !assistant.sending }
@@ -775,6 +806,23 @@ struct UniFiAssistantScreen: View {
                 Label(settings.provider.title, systemImage: settings.provider.symbol).smallText()
                 Text("· \(settings.model)" + (settings.authMode == .oauth ? " · OAuth" : "")).smallText()
                 Spacer()
+                Button("What the AI sees") { showContext = true }.buttonStyle(Quiet())
+                    .sheet(isPresented: $showContext) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("What the AI gets").font(Brand.display(18, .bold)).foregroundStyle(Color.ink)
+                            Text("The request text sent with your question. No API key or OAuth token is included.")
+                                .smallText()
+                            ScrollView {
+                                Text(assistant.context(store))
+                                    .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Color.ink)
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(10)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Brand.slate.opacity(0.4)))
+                        }
+                        .padding(20).background(Color.page).frame(width: 620, height: 460)
+                    }
                 Button("Model settings…") { showSettings = true }.buttonStyle(Quiet())
             }
             if assistant.turns.isEmpty {
@@ -1078,7 +1126,7 @@ struct AISettingsSheet: View {
     }
 
     private var catalogKey: String {
-        "\(provider.rawValue)|\(authMode.rawValue)|\(String(credential?.accessToken.prefix(8) ?? ""))"
+        "\(provider.rawValue)|\(authMode.rawValue)|\(String(credential?.accessToken.prefix(8) ?? ""))|\(String(key.prefix(6)))"
     }
 
     /// The dropdown entries: the fetched list when there is one, plus the selected model if it is not in it.
@@ -1091,7 +1139,7 @@ struct AISettingsSheet: View {
     private func loadModels() async {
         loadingModels = true
         defer { loadingModels = false }
-        models = await AIModelCatalog.fetch(provider, mode: authMode, credential: credential)
+        models = await AIModelCatalog.fetch(provider, mode: authMode, credential: credential, apiKey: key)
     }
 
     private func providerRow(_ title: String, _ providers: [AIProvider]) -> some View {
@@ -1202,6 +1250,181 @@ struct UniFiField<Content: View>: View {
             Text(label).smallText().frame(width: 84, alignment: .leading)
             content.inputStyle()
         }
+    }
+}
+
+// MARK: - New rule
+
+/// Creates a firewall policy (or a copy of one). New rules start switched off, as in mSense.
+struct NewPolicySheet: View {
+    var store: UniFiStore
+    var template: UniFiFirewallPolicy? = nil
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var name = ""
+    @State private var actionType = "BLOCK"
+    @State private var sourceZone = ""
+    @State private var destinationZone = ""
+    @State private var ipVersion = "IPV4_AND_IPV6"
+    @State private var logging = false
+    @State private var enabled = false
+    @State private var ready = false
+
+    private var canCreate: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && !sourceZone.isEmpty && !destinationZone.isEmpty
+            && !store.writing
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(template == nil ? "New firewall policy" : "Duplicate firewall policy")
+                .font(Brand.display(20, .bold)).foregroundStyle(Color.ink)
+            VStack(alignment: .leading, spacing: 10) {
+                UniFiField(label: "Name") { TextField("Block guest internet", text: $name) }
+                UniFiField(label: "Action") {
+                    Picker("", selection: $actionType) {
+                        Text("BLOCK").tag("BLOCK")
+                        Text("ALLOW").tag("ALLOW")
+                    }.labelsHidden()
+                }
+                UniFiField(label: "From zone") {
+                    Picker("", selection: $sourceZone) {
+                        ForEach(store.zones) { zone in Text(zone.name).tag(zone.id) }
+                    }.labelsHidden()
+                }
+                UniFiField(label: "To zone") {
+                    Picker("", selection: $destinationZone) {
+                        ForEach(store.zones) { zone in Text(zone.name).tag(zone.id) }
+                    }.labelsHidden()
+                }
+                UniFiField(label: "IP version") {
+                    Picker("", selection: $ipVersion) {
+                        Text("IPv4 & IPv6").tag("IPV4_AND_IPV6")
+                        Text("IPv4").tag("IPV4")
+                        Text("IPv6").tag("IPV6")
+                    }.labelsHidden()
+                }
+                Toggle("Logging", isOn: $logging).toggleStyle(.switch)
+                Toggle("Enabled right away", isOn: $enabled).toggleStyle(.switch)
+            }
+            .panel()
+            Text("A new rule starts switched off. Turn it on here or later from the policy.").smallText()
+            if let writeError = store.writeError {
+                Text(writeError).font(.ui(12)).foregroundStyle(Color.coral)
+            }
+            HStack(spacing: 10) {
+                Button("Create") { Task { await create() } }.buttonStyle(Primary()).disabled(!canCreate)
+                Button("Cancel") { dismiss() }.buttonStyle(Quiet())
+                if store.writing { ProgressView().controlSize(.small) }
+            }
+        }
+        .padding(22)
+        .background(Color.page)
+        .frame(width: 520)
+        .onAppear { if !ready { prefill(); ready = true } }
+    }
+
+    private func prefill() {
+        if let template {
+            name = template.name + " copy"
+            actionType = template.action.type ?? "BLOCK"
+            sourceZone = template.source?.zoneId ?? ""
+            destinationZone = template.destination?.zoneId ?? ""
+            logging = template.loggingEnabled ?? false
+        } else {
+            if sourceZone.isEmpty { sourceZone = store.zones.first?.id ?? "" }
+            if destinationZone.isEmpty, store.zones.count > 1 { destinationZone = store.zones[1].id }
+        }
+    }
+
+    private func create() async {
+        let ok = await store.createPolicy(
+            name: name.trimmingCharacters(in: .whitespaces), actionType: actionType, sourceZoneId: sourceZone,
+            destinationZoneId: destinationZone, ipVersion: ipVersion, logging: logging, enabled: enabled)
+        if ok { dismiss() }
+    }
+}
+
+// MARK: - Search
+
+/// ⌘K: searches devices, clients, policies and networks, and jumps to the matching section.
+struct UniFiSearchSheet: View {
+    var store: UniFiStore
+    @Bindable var session: UniFiSession
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private struct Hit: Identifiable {
+        let id = UUID()
+        let title: String
+        let subtitle: String
+        let symbol: String
+        let tab: UniFiStore.Tab
+    }
+
+    private var hits: [Hit] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard q.count >= 2 else { return [] }
+        var out: [Hit] = []
+        for device in store.devices
+        where [device.name, device.model, device.ipAddress ?? ""].joined(separator: " ").lowercased().contains(q) {
+            out.append(Hit(title: device.name, subtitle: "Device · \(device.model)", symbol: "network", tab: .devices))
+        }
+        for client in store.clients
+        where [client.name ?? "", client.ipAddress ?? "", client.macAddress ?? ""].joined(separator: " ")
+            .lowercased().contains(q)
+        {
+            out.append(
+                Hit(
+                    title: client.name ?? client.macAddress ?? "Client",
+                    subtitle: "Client · \(client.ipAddress ?? "")", symbol: "laptopcomputer", tab: .clients))
+        }
+        for policy in store.policies where policy.name.lowercased().contains(q) {
+            out.append(
+                Hit(
+                    title: policy.name, subtitle: "Firewall policy · \(policy.action.type ?? "")",
+                    symbol: "shield.lefthalf.filled", tab: .firewall))
+        }
+        for network in store.networks where network.name.lowercased().contains(q) {
+            out.append(Hit(title: network.name, subtitle: "Network", symbol: "lan", tab: .networks))
+        }
+        return Array(out.prefix(30))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Search devices, clients, policies, networks…", text: $query).inputStyle()
+            if hits.isEmpty {
+                Text(query.trimmingCharacters(in: .whitespaces).count < 2 ? "Type at least two letters." : "No matches.")
+                    .smallText()
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(hits) { hit in
+                            Button {
+                                session.tab = hit.tab
+                                dismiss()
+                            } label: {
+                                RowHover {
+                                    HStack(spacing: 10) {
+                                        IconBox(name: hit.symbol, tint: .ice, size: 26)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(hit.title).titleFont(13)
+                                            Text(hit.subtitle).smallText()
+                                        }
+                                        Spacer()
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .background(Color.page)
+        .frame(width: 560, height: 420)
     }
 }
 
