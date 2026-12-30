@@ -1084,7 +1084,7 @@ struct AISettingsSheet: View {
     @State private var model = AISettings.load().model
     @State private var authMode = AISettings.load().authMode
     @State private var key = AIKey.read(AISettings.load().provider)
-    @State private var credential = AIKey.readCredential(AISettings.load().provider)
+    @State private var credential = AIKey.credential(for: AISettings.load().provider)
     @State private var signIn = OAuthSignIn()
     @State private var models: [String] = []
     @State private var loadingModels = false
@@ -1120,6 +1120,7 @@ struct AISettingsSheet: View {
                             let next = AISettings(provider: provider, endpoint: endpoint, model: model, authMode: authMode)
                                 .withAuthMode(mode)
                             model = next.model
+                            persist()
                         }
                     }
                 }
@@ -1145,6 +1146,17 @@ struct AISettingsSheet: View {
         .background(Color.page)
         .frame(width: 640)
         .task(id: catalogKey) { await loadModels() }
+        .onChange(of: model) { _, _ in persist() }
+        .onAppear {
+            // A sign-in exists (stored or from the provider's CLI) but no API key: use OAuth.
+            if provider.supportsOAuth, authMode == .apiKey, key.isEmpty, credential != nil {
+                let next = AISettings(provider: provider, endpoint: endpoint, model: model, authMode: authMode)
+                    .withAuthMode(.oauth)
+                authMode = .oauth
+                model = next.model
+                persist()
+            }
+        }
     }
 
     private var catalogKey: String {
@@ -1245,7 +1257,7 @@ struct AISettingsSheet: View {
     }
 
     private func select(_ option: AIProvider) {
-        let found = AIKey.readCredential(option)
+        let found = AIKey.credential(for: option)
         let next = AISettings(provider: provider, endpoint: endpoint, model: model, authMode: authMode)
             .selecting(option, hasCredential: found != nil)
         provider = next.provider
@@ -1257,9 +1269,14 @@ struct AISettingsSheet: View {
     }
 
     private func save() {
-        if provider.needsKey { AIKey.write(key, provider: provider) }
-        AISettings(provider: provider, endpoint: endpoint, model: model, authMode: authMode).save()
+        persist()
         dismiss()
+    }
+
+    /// Writes the current choices; also called on every change so a pick takes effect immediately.
+    private func persist() {
+        if provider.needsKey, !key.isEmpty { AIKey.write(key, provider: provider) }
+        AISettings(provider: provider, endpoint: endpoint, model: model, authMode: authMode).save()
     }
 }
 

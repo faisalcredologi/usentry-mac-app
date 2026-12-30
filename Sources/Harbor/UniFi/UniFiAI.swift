@@ -218,6 +218,12 @@ enum AIKey {
         return try? JSONDecoder().decode(OAuthCredential.self, from: data)
     }
 
+    /// The provider's OAuth credential: what is stored in the Keychain, else the CLI sign-in on this Mac
+    /// (Codex CLI, Claude Code, Gemini CLI).
+    static func credential(for provider: AIProvider) -> OAuthCredential? {
+        readCredential(provider) ?? OAuthImport.credential(provider)
+    }
+
     static func writeCredential(_ credential: OAuthCredential?, _ provider: AIProvider) {
         guard let credential else {
             writeData(nil, account: "oauth." + provider.rawValue)
@@ -276,7 +282,7 @@ struct AIClient: Sendable {
     /// Sends one prompt: an OAuth adapter (ChatGPT / Claude / Gemini) or plain chat completions.
     func chat(system: String, user: String) async throws -> String {
         if authMode == .oauth, provider.supportsOAuth,
-            let credential = oauthCredential ?? AIKey.readCredential(provider)
+            let credential = oauthCredential ?? AIKey.credential(for: provider)
         {
             return try await chatOAuth(credential, system: system, user: user)
         }
