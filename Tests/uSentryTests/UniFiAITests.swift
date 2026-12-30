@@ -45,6 +45,30 @@ final class UniFiAITests: XCTestCase {
         XCTAssertEqual(proposals.first?.why, "Stops the rule.")
     }
 
+    func testParserBroadControlActions() {
+        let text = """
+            {"reply": "Three changes.", "actions": [
+              {"type": "update_policy", "why": "Renames it.", "policy": "Block Guests", "new_name": "Guests out", "action_type": "ALLOW"},
+              {"type": "delete_policy", "why": "Not needed.", "policy": "Old rule"},
+              {"type": "restart_device", "why": "It needs a reboot.", "device": "Office AP"}
+            ]}
+            """
+        let (_, proposals) = AIResponseParser.parse(text)
+        XCTAssertEqual(proposals.count, 3)
+        XCTAssertEqual(
+            proposals[0].kind,
+            .updatePolicy(policy: "Block Guests", name: "Guests out", actionType: "ALLOW", sourceZone: nil, destinationZone: nil))
+        XCTAssertEqual(proposals[1].kind, .deletePolicy(policy: "Old rule"))
+        XCTAssertEqual(proposals[2].kind, .restartDevice(device: "Office AP"))
+        XCTAssertEqual(proposals[2].why, "It needs a reboot.")
+    }
+
+    func testParserUpdatePolicyNeedsAChange() {
+        let (_, proposals) = AIResponseParser.parse(
+            #"{"reply": "x", "actions": [{"type": "update_policy", "policy": "Block Guests"}]}"#)
+        XCTAssertTrue(proposals.isEmpty)
+    }
+
     func testParserFreeTextIsKeptAsReply() {
         let (reply, proposals) = AIResponseParser.parse("There are 16 devices online.")
         XCTAssertEqual(reply, "There are 16 devices online.")

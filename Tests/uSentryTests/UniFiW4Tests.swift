@@ -96,6 +96,44 @@ final class UniFiW4Tests: XCTestCase {
     }
 
     @MainActor
+    func testUpdatePolicyPutsEditedObject() async {
+        final class Log: @unchecked Sendable { var calls: [(String, String, String)] = [] }
+        let log = Log()
+        let live = #"{"id":"p1","index":1,"name":"Old","enabled":true,"action":{"type":"BLOCK"},"source":{"zoneId":"z1"},"destination":{"zoneId":"z2"},"metadata":{"origin":"USER_DEFINED"}}"#
+        let table: [String: String] = [
+            "v1/sites": #"{"count":1,"data":[{"id":"s1","name":"Default"}]}"#,
+            "v1/sites/s1/firewall/policies": #"{"count":1,"data":[\#(live)]}"#,
+            "v1/sites/s1/firewall/policies/p1": live,
+        ]
+        let store = store(table) { log.calls.append(($0, $1, $2)) }
+        await store.load()
+        log.calls.removeAll()
+        let policy = store.policies[0]
+        let ok = await store.updatePolicy(policy, name: "New name", actionType: "ALLOW", destinationZoneId: "z9")
+        XCTAssertTrue(ok, store.writeError ?? "")
+        let put = try! XCTUnwrap(log.calls.first { $0.0 == "PUT" })
+        XCTAssertEqual(put.1, "v1/sites/s1/firewall/policies/p1")
+        XCTAssertTrue(put.2.contains("New name"), put.2)
+        XCTAssertTrue(put.2.contains("ALLOW"), put.2)
+        XCTAssertTrue(put.2.contains("z9"), put.2)
+        XCTAssertFalse(put.2.contains("metadata"), put.2)
+        XCTAssertFalse(put.2.contains("\"index\""), put.2)
+    }
+
+    @MainActor
+    func testUpdatePolicyRefusesManaged() async {
+        let table: [String: String] = [
+            "v1/sites": #"{"count":1,"data":[{"id":"s1","name":"Default"}]}"#,
+            "v1/sites/s1/firewall/policies": #"{"count":1,"data":[{"id":"p2","index":2,"name":"System","enabled":true,"action":{"type":"BLOCK"},"metadata":{"origin":"SYSTEM_DEFINED"}}]}"#,
+        ]
+        let store = store(table)
+        await store.load()
+        let ok = await store.updatePolicy(store.policies[0], name: "Nope")
+        XCTAssertFalse(ok)
+        XCTAssertTrue((store.writeError ?? "").contains("managed by UniFi"), store.writeError ?? "")
+    }
+
+    @MainActor
     func testAdoptDevicePostsMac() async {
         final class Log: @unchecked Sendable { var calls: [(String, String, String)] = [] }
         let log = Log()

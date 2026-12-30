@@ -1,7 +1,8 @@
 # uSentry
 
-A native macOS app for your UniFi Network. It shows your sites, WAN, devices, clients, networks, Wi-Fi and
-firewall policies — and lets you make reviewed changes, by hand or by asking an AI model (local or cloud).
+A native macOS app that lets you run your UniFi Network by talking to it: ask about the network or describe a
+change in plain words, review the plan, apply it. Built for homes and small businesses that cannot manage a
+UniFi system on their own.
 
 uSentry is a fork of [mSense](https://github.com/MiaAI-Lab/mSense-opnsense-mac-app) (MIT, © Zuri Hananel) —
 the same SwiftUI app, rebuilt for UniFi Network. See [NOTICE](NOTICE) and [LICENSE](LICENSE).

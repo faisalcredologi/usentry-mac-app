@@ -474,6 +474,9 @@ struct AIProposal: Equatable {
         case createPolicy(CreatePolicy)
         case setPolicyEnabled(policy: String, enabled: Bool)
         case setPolicyLogging(policy: String, logging: Bool)
+        case updatePolicy(policy: String, name: String?, actionType: String?, sourceZone: String?, destinationZone: String?)
+        case deletePolicy(policy: String)
+        case restartDevice(device: String)
     }
 
     let kind: Kind
@@ -517,6 +520,23 @@ enum AIResponseParser {
         case "set_policy_logging":
             guard let policy = raw["policy"] as? String, let logging = raw["logging"] as? Bool else { return nil }
             return AIProposal(kind: .setPolicyLogging(policy: policy, logging: logging), why: why)
+        case "update_policy":
+            guard let policy = raw["policy"] as? String else { return nil }
+            let name = (raw["new_name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            let actionType = (raw["action_type"] as? String)?.uppercased()
+            let source = (raw["source_zone"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            let destination = (raw["destination_zone"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            guard name != nil || actionType != nil || source != nil || destination != nil else { return nil }
+            return AIProposal(
+                kind: .updatePolicy(
+                    policy: policy, name: name, actionType: actionType, sourceZone: source, destinationZone: destination),
+                why: why)
+        case "delete_policy":
+            guard let policy = raw["policy"] as? String else { return nil }
+            return AIProposal(kind: .deletePolicy(policy: policy), why: why)
+        case "restart_device":
+            guard let device = raw["device"] as? String else { return nil }
+            return AIProposal(kind: .restartDevice(device: device), why: why)
         default:
             return nil
         }
@@ -573,12 +593,16 @@ enum AIResponseParser {
         {"reply": "<short plain answer>", "actions": [
           {"type": "create_policy", "why": "<one sentence>", "name": "<policy name>", "action_type": "BLOCK" or "ALLOW", "source_zone": "<zone name>", "destination_zone": "<zone name>", "ip_version": "IPV4_AND_IPV6", "logging": false},
           {"type": "set_policy_enabled", "why": "<one sentence>", "policy": "<policy name or id>", "enabled": false},
-          {"type": "set_policy_logging", "why": "<one sentence>", "policy": "<policy name or id>", "logging": true}
+          {"type": "set_policy_logging", "why": "<one sentence>", "policy": "<policy name or id>", "logging": true},
+          {"type": "update_policy", "why": "<one sentence>", "policy": "<policy name or id>", "new_name": "<optional new name>", "action_type": "BLOCK" or "ALLOW", "source_zone": "<optional>", "destination_zone": "<optional>"},
+          {"type": "delete_policy", "why": "<one sentence>", "policy": "<policy name or id>"},
+          {"type": "restart_device", "why": "<one sentence>", "device": "<device name or id>"}
         ]}
 
-        Rules: only those three action types exist. System-defined and derived policies cannot be changed \
-        (the console refuses it). Use zone names exactly as listed in the context. Keep `reply` short and plain \
-        (2-4 sentences), and use `why` for one sentence on what the change does.
+        Rules: only those six action types exist. System-defined and derived policies cannot be changed or \
+        deleted (the console refuses it) — explain that instead of proposing it. Use zone names exactly as \
+        listed in the context. Keep `reply` short and plain (2-4 sentences), and use `why` for one sentence on \
+        what the change does. For update_policy give only the fields that change.
         """
 
     func send(_ prompt: String, store: UniFiStore, client: AIClient? = nil) async {
@@ -639,6 +663,42 @@ enum AIResponseParser {
                 return
             }
             ok = await store.setPolicyLogging(policy, enabled: logging)
+        case .updatePolicy(let name, let newName, let actionType, let sourceZone, let destinationZone):
+            guard let policy = findPolicy(name, in: store) else {
+                turns[turn].proposals[index].phase = .failed("No policy named “\(name)”.")
+                return
+            }
+            let zoneID = { (zone: String?) -> String? in
+                guard let zone else { return nil }
+                return store.zones.first { $0.name.caseInsensitiveCompare(zone) == .orderedSame }?.id
+            }
+            if sourceZone != nil, zoneID(sourceZone) == nil {
+                turns[turn].proposals[index].phase = .failed("Unknown zone: \(sourceZone ?? "").")
+                return
+            }
+            if destinationZone != nil, zoneID(destinationZone) == nil {
+                turns[turn].proposals[index].phase = .failed("Unknown zone: \(destinationZone ?? "").")
+                return
+            }
+            ok = await store.updatePolicy(
+                policy, name: newName, actionType: actionType, sourceZoneId: zoneID(sourceZone),
+                destinationZoneId: zoneID(destinationZone))
+        case .deletePolicy(let name):
+            guard let policy = findPolicy(name, in: store) else {
+                turns[turn].proposals[index].phase = .failed("No policy named “\(name)”.")
+                return
+            }
+            ok = await store.deletePolicy(policy)
+        case .restartDevice(let name):
+            guard
+                let device = store.devices.first(where: {
+                    $0.id == name || $0.name.caseInsensitiveCompare(name) == .orderedSame
+                })
+            else {
+                turns[turn].proposals[index].phase = .failed("No device named “\(name)”.")
+                return
+            }
+            ok = await store.restartDevice(device)
         }
         turns[turn].proposals[index].phase = ok ? .done : .failed(store.writeError ?? "The change was not applied.")
     }

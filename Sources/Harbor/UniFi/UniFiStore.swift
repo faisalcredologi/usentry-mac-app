@@ -126,6 +126,43 @@ import Observation
         }
     }
 
+    /// Edits a user-defined policy: full PUT of the live object with the changed fields applied.
+    @discardableResult
+    func updatePolicy(
+        _ policy: UniFiFirewallPolicy, name: String? = nil, actionType: String? = nil, sourceZoneId: String? = nil,
+        destinationZoneId: String? = nil, enabled: Bool? = nil, logging: Bool? = nil
+    ) async -> Bool {
+        guard let site else { return false }
+        guard policy.isUserDefined else {
+            writeError =
+                "Firewall policy: “\(policy.name)” is managed by UniFi and cannot be changed through the API."
+            return false
+        }
+        return await write("Firewall policy") {
+            let path = "v1/sites/\(site.id)/firewall/policies/\(policy.id)"
+            let raw = try await client.get(path)
+            guard var object = try JSONSerialization.jsonObject(with: raw) as? [String: Any] else {
+                throw UniFiError(message: "Unexpected policy response.")
+            }
+            for readOnly in ["id", "index", "metadata"] { object.removeValue(forKey: readOnly) }
+            if let name { object["name"] = name }
+            if let actionType { object["action"] = ["type": actionType] }
+            if let sourceZoneId {
+                var source = object["source"] as? [String: Any] ?? [:]
+                source["zoneId"] = sourceZoneId
+                object["source"] = source
+            }
+            if let destinationZoneId {
+                var destination = object["destination"] as? [String: Any] ?? [:]
+                destination["zoneId"] = destinationZoneId
+                object["destination"] = destination
+            }
+            if let enabled { object["enabled"] = enabled }
+            if let logging { object["loggingEnabled"] = logging }
+            _ = try await client.put(path, try JSONSerialization.data(withJSONObject: object))
+        }
+    }
+
     /// Turns logging for a policy on or off (PATCH — accepted for configurable policies).
     @discardableResult
     func setPolicyLogging(_ policy: UniFiFirewallPolicy, enabled: Bool) async -> Bool {

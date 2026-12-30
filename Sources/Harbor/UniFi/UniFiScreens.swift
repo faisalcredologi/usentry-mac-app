@@ -1013,6 +1013,9 @@ struct UniFiProposalCard: View {
         case .createPolicy: return "shield.lefthalf.filled"
         case .setPolicyEnabled: return "power"
         case .setPolicyLogging: return "doc.text"
+        case .updatePolicy: return "pencil"
+        case .deletePolicy: return "trash"
+        case .restartDevice: return "arrow.clockwise.circle"
         }
     }
 
@@ -1021,6 +1024,9 @@ struct UniFiProposalCard: View {
         case .createPolicy(let p): return p.actionType == "BLOCK" ? .coral : .lime
         case .setPolicyEnabled: return .accent
         case .setPolicyLogging: return .ice
+        case .updatePolicy: return .accent
+        case .deletePolicy: return .coral
+        case .restartDevice: return .amber
         }
     }
 
@@ -1028,6 +1034,9 @@ struct UniFiProposalCard: View {
         switch kind {
         case .createPolicy: return "New firewall policy"
         case .setPolicyEnabled, .setPolicyLogging: return "Edit rule"
+        case .updatePolicy: return "Edit rule"
+        case .deletePolicy: return "Delete rule"
+        case .restartDevice: return "Restart device"
         }
     }
 
@@ -1035,6 +1044,8 @@ struct UniFiProposalCard: View {
         switch kind {
         case .createPolicy(let p): return p.name
         case .setPolicyEnabled(let name, _), .setPolicyLogging(let name, _): return name
+        case .updatePolicy(let name, _, _, _, _), .deletePolicy(let name): return name
+        case .restartDevice(let device): return device
         }
     }
 
@@ -1051,6 +1062,17 @@ struct UniFiProposalCard: View {
             return [("Policy", name), ("Enabled", enabled ? "On" : "Off")]
         case .setPolicyLogging(let name, let logging):
             return [("Policy", name), ("Logging", logging ? "On" : "Off")]
+        case .updatePolicy(let policy, let newName, let actionType, let source, let destination):
+            var rows: [(String, String)] = [("Policy", policy)]
+            if let newName { rows.append(("New name", newName)) }
+            if let actionType { rows.append(("Action", actionType)) }
+            if let source { rows.append(("From zone", source)) }
+            if let destination { rows.append(("To zone", destination)) }
+            return rows
+        case .deletePolicy(let policy):
+            return [("Policy", policy)]
+        case .restartDevice(let device):
+            return [("Device", device)]
         }
     }
 }
