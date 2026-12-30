@@ -34,6 +34,7 @@ struct UniFiRootView: View {
                 .padding(.vertical, 6)
             }
             Section("Network") {
+                sidebarRow(.activity)
                 sidebarRow(.devices)
                 sidebarRow(.clients)
                 sidebarRow(.networks)
@@ -149,6 +150,7 @@ struct UniFiRootView: View {
         case .traffic: UniFiTrafficScreen(store: store)
         case .hotspot: UniFiHotspotScreen(store: store)
         case .vpn: UniFiVPNScreen(store: store)
+        case .activity: UniFiTrafficScreen(store: store)
         case .assistant: UniFiAssistantScreen(store: store, assistant: assistant)
         }
     }
@@ -1497,6 +1499,26 @@ enum UniFiFormat {
         if b >= 1_000_000 { return String(format: "%.1f Mbps", Double(b) / 1_000_000) }
         if b >= 1000 { return String(format: "%.1f Kbps", Double(b) / 1000) }
         return "\(b) bps"
+    }
+
+    static func bytes(_ value: Double?) -> String {
+        guard let value, value > 0 else { return "0 B" }
+        let units = ["B", "KB", "MB", "GB", "TB"]
+        var v = value
+        var i = 0
+        while v >= 1024, i < units.count - 1 {
+            v /= 1024
+            i += 1
+        }
+        return String(format: i == 0 ? "%.0f %@" : "%.1f %@", v, units[i])
+    }
+
+    static func rate(bps: Double?) -> String {
+        guard let b = bps else { return "—" }
+        if b >= 1_000_000_000 { return String(format: "%.2f Gbps", b / 1_000_000_000) }
+        if b >= 1_000_000 { return String(format: "%.1f Mbps", b / 1_000_000) }
+        if b >= 1000 { return String(format: "%.1f Kbps", b / 1000) }
+        return "\(Int(b)) bps"
     }
 
     static func percent(_ value: Double?) -> String {

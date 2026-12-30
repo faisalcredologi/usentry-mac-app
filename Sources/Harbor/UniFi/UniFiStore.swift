@@ -14,6 +14,7 @@ import Observation
         case traffic = "Traffic Lists"
         case hotspot = "Hotspot"
         case vpn = "VPN"
+        case activity = "Traffic"
         case assistant = "Assistant"
         var id: String { rawValue }
 
@@ -29,6 +30,7 @@ import Observation
             case .traffic: return "square.stack.3d.down.right"
             case .hotspot: return "ticket"
             case .vpn: return "lock.shield"
+            case .activity: return "chart.xyaxis.line"
             case .assistant: return "sparkles"
             }
         }
@@ -45,6 +47,7 @@ import Observation
             case .traffic: return "Reusable traffic matching lists"
             case .hotspot: return "Vouchers and guest devices"
             case .vpn: return "VPN servers and site-to-site tunnels"
+            case .activity: return "Internet activity, live throughput, speed tests"
             case .assistant: return "Ask a model, review a change, apply it"
             }
         }
@@ -71,6 +74,11 @@ import Observation
     private(set) var radiusProfiles: [UniFiRecord] = []
     private(set) var vpnServers: [UniFiRecord] = []
     private(set) var vpnTunnels: [UniFiRecord] = []
+    // Traffic (classic/v2 API): 24h DPI usage, live health, speed tests, DPI app names.
+    private(set) var traffic: UniFiTrafficSummary?
+    private(set) var health: UniFiHealth?
+    private(set) var speedtests: [UniFiSpeedtest] = []
+    private(set) var dpiApps: [Int: String] = [:]
 
     private(set) var loading = false
     private(set) var error: String?
@@ -332,6 +340,37 @@ import Observation
         }
         if let value: [UniFiRecord] = await section("VPN tunnels", { try await client.getAll("v1/sites/\(siteID)/vpn/site-to-site-tunnels") }) {
             vpnTunnels = value
+        }
+
+        if let value: [UniFiDPIApplication] = await section("DPI applications", { try await client.getAll("v1/dpi/applications") }) {
+            var map: [Int: String] = [:]
+            for app in value { map[app.id] = app.name }
+            dpiApps = map
+        }
+        let slug = (site?.name ?? "default").lowercased()
+        do {
+            let nowMs = Int(Date().timeIntervalSince1970 * 1000)
+            let trafficJSON = try await client.networkJSON(
+                "v2/api/site/\(slug)/traffic",
+                query: [
+                    URLQueryItem(name: "start", value: String(nowMs - 86_400_000)),
+                    URLQueryItem(name: "end", value: String(nowMs)),
+                ])
+            traffic = UniFiTrafficParser.summary(trafficJSON, apps: dpiApps)
+        } catch {
+            problems.append("Traffic: " + Self.describe(error))
+        }
+        do {
+            let healthJSON = try await client.networkJSON("api/s/\(slug)/stat/health")
+            health = UniFiTrafficParser.health(healthJSON)
+        } catch {
+            problems.append("Health: " + Self.describe(error))
+        }
+        do {
+            let speedJSON = try await client.networkJSON("v2/api/site/\(slug)/speedtest")
+            speedtests = UniFiTrafficParser.speedtests(speedJSON)
+        } catch {
+            problems.append("Speed test: " + Self.describe(error))
         }
 
         policiesByIndex = policies.sorted { $0.index < $1.index }

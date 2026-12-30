@@ -116,6 +116,20 @@ final class UniFiLiveTests: XCTestCase {
         if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
     }
 
+    /// The traffic sections load from the console's classic/v2 API with the same key.
+    @MainActor
+    func testTrafficLive() async throws {
+        let (address, key) = try live()
+        let store = UniFiStore(client: try UniFiClient(address: address, key: key))
+        await store.load()
+        XCTAssertNotNil(store.traffic, store.error ?? "no traffic summary")
+        XCTAssertGreaterThan(store.traffic?.downloadBytes ?? 0, 0)
+        XCTAssertNotNil(store.health)
+        XCTAssertFalse(store.speedtests.isEmpty)
+        XCTAssertGreaterThan(store.dpiApps.count, 100)
+        if let host = store.client.base.host() { UniFiTrust.forget(host: host) }
+    }
+
     /// OAuth adapters against the real endpoints, using the CLIs' existing sign-ins
     /// (set USENTRY_LIVE_OAUTH=1). ChatGPT uses the codex token, Claude the Claude Code keychain item.
     func testOAuthAdaptersLive() async throws {

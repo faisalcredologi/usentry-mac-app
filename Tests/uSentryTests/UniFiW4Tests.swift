@@ -5,6 +5,33 @@ import XCTest
 final class UniFiW4Tests: XCTestCase {
     private let base = URL(string: "https://192.168.1.1/proxy/network/integration")!
 
+    func testTrafficParser() {
+        let root: [String: Any] = [
+            "total_usage_by_app": [
+                ["application": 185, "bytes_received": 100.0, "bytes_transmitted": 50.0, "client_count": 3, "total_bytes": 150.0]
+            ],
+            "client_usage_by_app": [
+                ["client": ["mac": "aa:bb", "name": "Laptop"], "usage_by_app": [["bytes_received": 10.0, "bytes_transmitted": 5.0]]]
+            ],
+        ]
+        let summary = UniFiTrafficParser.summary(root, apps: [185: "YouTube"])
+        XCTAssertEqual(summary.downloadBytes, 100)
+        XCTAssertEqual(summary.uploadBytes, 50)
+        XCTAssertEqual(summary.topApps.first?.name, "YouTube")
+        XCTAssertEqual(summary.topApps.first?.clients, 3)
+        XCTAssertEqual(summary.topClients.first?.name, "Laptop")
+        let health = UniFiTrafficParser.health([
+            "data": [["subsystem": "wan", "rx_bytes-r": 1000.0, "tx_bytes-r": 500.0], ["subsystem": "www", "latency": 4.0, "uptime": 9.0]]
+        ])
+        XCTAssertEqual(health?.downloadBps, 1000)
+        XCTAssertEqual(health?.latencyMs, 4)
+        let speeds = UniFiTrafficParser.speedtests([
+            "data": [["id": "a", "download_mbps": 624.0, "upload_mbps": 906.0, "latency_ms": 5.0, "time": 1790849015331.0, "wan_networkgroup": "WAN"]]
+        ])
+        XCTAssertEqual(speeds.first?.downloadMbps, 624)
+        XCTAssertEqual(speeds.first?.network, "WAN")
+    }
+
     func testRecordDecodesLooseObject() throws {
         let json =
             #"{"id":"r1","name":"Allow printers","enabled":true,"action":"ALLOW","description":"Office","metadata":{"origin":"USER_DEFINED"}}"#

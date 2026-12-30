@@ -26,11 +26,16 @@ import SwiftUI
             }
             CommandMenu("Section") {
                 ForEach(Array(UniFiStore.Tab.allCases.enumerated()), id: \.element) { index, tab in
-                    Button(tab.rawValue) { session.tab = tab }
-                        .keyboardShortcut(
-                            KeyEquivalent(Character(index == 9 ? "0" : String(index + 1))), modifiers: .command
-                        )
-                        .disabled(session.store == nil)
+                    if index < 10 {
+                        Button(tab.rawValue) { session.tab = tab }
+                            .keyboardShortcut(
+                                KeyEquivalent(Character(index == 9 ? "0" : String(index + 1))), modifiers: .command
+                            )
+                            .disabled(session.store == nil)
+                    } else {
+                        Button(tab.rawValue) { session.tab = tab }
+                            .disabled(session.store == nil)
+                    }
                 }
             }
         }
