@@ -198,5 +198,9 @@ final class UniFiOAuthTests: XCTestCase {
         XCTAssertEqual(seen.request?.value(forHTTPHeaderField: "anthropic-beta"), "oauth-2025-04-20")
         XCTAssertEqual(seen.request?.value(forHTTPHeaderField: "anthropic-version"), "2023-06-01")
         XCTAssertEqual(seen.request?.value(forHTTPHeaderField: "Authorization"), "Bearer ctok")
+        let body = try JSONSerialization.jsonObject(with: try XCTUnwrap(seen.request?.httpBody)) as? [String: Any]
+        let system = body?["system"] as? [[String: String]]
+        XCTAssertEqual(system?.first?["text"], "You are Claude Code, Anthropic's official CLI for Claude.")
+        XCTAssertEqual(system?.last?["text"], "sys")
     }
 }

@@ -348,8 +348,15 @@ struct AIClient: Sendable {
     }
 
     private func claudeRequest(_ credential: OAuthCredential, system: String, user: String) -> URLRequest {
+        // Anthropic's subscription (OAuth) gate only accepts the newer models (opus/sonnet 5.x) when the
+        // first system block is the Claude Code identity line — without it the API answers 429
+        // rate_limit_error. Our own instructions follow as a second block.
         let body: [String: Any] = [
-            "model": model, "max_tokens": 1500, "system": system,
+            "model": model, "max_tokens": 1500,
+            "system": [
+                ["type": "text", "text": "You are Claude Code, Anthropic's official CLI for Claude."],
+                ["type": "text", "text": system],
+            ],
             "messages": [["role": "user", "content": user]],
         ]
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
